@@ -147,6 +147,29 @@ bool chordHas( const Harmony &h, int bar, int pitch )
     return pc == h.pc( bar, 0 ) || pc == h.pc( bar, 1 ) || pc == h.pc( bar, 2 );
 }
 
+/**
+ * @brief The scale's tone next above @p pitch at @p bar: the frame's degrees there (the major V's leading tone and the
+ *        key change included), the pentatonic's five only.
+ * @param[in] h      the harmony
+ * @param[in] bar    the bar
+ * @param[in] pitch  the MIDI note
+ * @return the MIDI note of the next scale tone above
+ * @author Rene Weller
+ */
+int scaleAbove( const Harmony &h, int bar, int pitch )
+{
+    const StepFrame f = frameOf( h );
+    const ScaleDef  s = scaleAt( f, h, bar );
+    const int       tonic = f.m_tonicPc + h.m_shift[static_cast<size_t>( clampBar( h, bar ) )];
+    for ( int p = pitch + 1; p <= pitch + 4; ++p )
+    {
+        const int rel = ( ( p - tonic ) % 12 + 12 ) % 12;
+        for ( int d = 0; d < 7; ++d )
+            if ( s.m_steps[d] == rel && !( f.m_pent && ( d == 1 || d == 5 ) ) ) return p;
+    }
+    return pitch + 2;
+}
+
 /** @brief One motif: onsets in sixteenths over two bars, lengths in sixteenths, step indices. */
 struct Motif
 {
@@ -594,8 +617,9 @@ void writePluck( const MelodyContext &c, uint64_t seed )
         {
             int p = seq[k % 6];
             // One surprise in four bars: the scale's neighbour above (Dok. 4: "ein bis zwei Ueberraschungsnoten").
-            if ( bar % 4 == 3 && static_cast<int>( k ) == surpriseAt )
-                p = atOrAbove( h.pc( bar, 1 ), p + 1 ) == p + 1 ? p + 2 : p + 2;
+            // Until 03.12.2026 it was a whole tone up whatever the scale: the root of the minor v went to its major
+            // ninth (F#5 over E minor in A Aeolian), out of the key (harmony_check: pluck 3.5 % chromatic).
+            if ( bar % 4 == 3 && static_cast<int>( k ) == surpriseAt ) p = scaleAbove( h, bar, p );
             c.note( 4.0 * bar + 0.25 * rh[k], 0.22, PartE::PLUCK, p, k == 0 ? 0.9f : 0.72f );
         }
     }

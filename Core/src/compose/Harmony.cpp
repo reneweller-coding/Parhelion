@@ -71,6 +71,11 @@ Chord chordOn( int scale, int degree, bool majorFive )
         const int idx = c.m_degree + 2 * k;
         c.m_tones[k] = sc.m_steps[idx % 7] + 12 * ( idx / 7 );
     }
+    // No diminished triad (03.12.2026): the progressions' VI in Dorian and v in Phrygian were the mode's own vi and
+    // v, diminished -- a pad held two bars on B D F in D Dorian, its tritone at the bottom (harmony_check: 11 s a
+    // minute of tritones over the lowest note, Progressive seed 3). The triad a third below shares two of its tones and is
+    // major, the mode's own as well: Dorian's IV (G B D for B D F), Phrygian's III.
+    if ( c.m_tones[2] - c.m_tones[0] == 6 ) return chordOn( scale, c.m_degree - 2, majorFive );
     // Harmonic minor's major V (its raised seventh as the third of v).
     if ( majorFive && c.m_degree == 4 && chordScale( scale ) == static_cast<int>( ScaleE::AEOLIAN ) ) c.m_tones[1] += 1;
     return c;

@@ -778,6 +778,16 @@ void testHarmony()
            fmt( "%d tones", scaleBad ) );
     check( voiceBad == 0, "the pad's lowest voice a third or a fifth, from E3 up", fmt( "%d voicings", voiceBad ) );
     std::printf( "         (%d of the plans change key)\n", keyChanges );
+    // 03.12.2026: Dorian's vi and Phrygian's v were diminished pads, their tritone at the bottom.
+    int dim = 0;
+    for ( int scale = 0; scale < static_cast<int>( ScaleE::COUNT ); ++scale )
+        for ( int degree = 0; degree < 7; ++degree )
+        {
+            const Chord c = chordOn( scale, degree );
+            dim += c.m_tones[2] - c.m_tones[0] != 7;
+        }
+    check( dim == 0, "no diminished chord on any degree of any mode (a perfect fifth over every root)",
+           fmt( "%d chords", dim ) );
 }
 
 /**
@@ -805,6 +815,25 @@ void testComposer()
         }
         check( right == 6, "the track's key and scale on the knobs (the kick's, the kit's, the effects' tuning)",
                fmt( "%d of 6", right ) );
+    }
+    // 03.12.2026: the key change moves the knob with it (the kick, the kit and the effects stayed in the first key).
+    {
+        const int keyId = p->id( ModuleE::COMPOSE, 0, compose::KEY );
+        int       changes = 0, followed = 0;
+        for ( uint64_t seed = 1; seed <= 12; ++seed )
+        {
+            TrackInfo   info;
+            const Score s = composeTrack( *p, seed, TrackRequest{}, nullptr, std::string(), &info );
+            if ( info.m_keyChangeBar < 0 ) continue;
+            ++changes;
+            const float to = static_cast<float>( ( s.m_keyRoot + 3 ) % 12 );
+            for ( const Gesture &g : s.m_gestures )
+                followed += g.m_param == keyId && g.m_beat == 4.0 * info.m_keyChangeBar &&
+                            p->fromNormalised( keyId, p->toNormalised( keyId, static_cast<float>( s.m_keyRoot ) ) +
+                                                          g.m_to ) == to;
+        }
+        check( changes > 0 && followed == changes, "a key change moves the key knob a minor third up with it",
+               fmt( "%d of %d", followed, changes ) );
     }
     // PLAN 6.9: a unit rerolled draws its voices again and leaves every other note as it was, to the velocity.
     using KeyT = std::tuple<double, double, int, int, float>;
@@ -1082,7 +1111,7 @@ void testMemo()
 void testMelody()
 {
     section( "the lead: rules, register, memorisation" );
-    int notes = 0, offChord = 0, offScale = 0, register_ = 0, hits = 0, empty = 0;
+    int notes = 0, offChord = 0, offScale = 0, register_ = 0, hits = 0, empty = 0, pluckOff = 0;
     for ( StyleE st : { StyleE::UPLIFTING, StyleE::DREAM_HOUSE } )
     {
         const StyleProfile &prof = styleProfile( st );
@@ -1103,10 +1132,24 @@ void testMelody()
             mc.m_piano = prof.m_lead == LeadKindE::PIANO;
             mc.m_anthemShare = mc.m_piano ? 1.0f : 0.7f;
             writeLead( mc, seed * 131, seed * 137 );
+            writePluck( mc, seed * 139 );
             std::vector<int> top( static_cast<size_t>( plan.m_bars ) * 16, -1 );
             int              n = 0;
             for ( const NoteEvent &e : sc.m_notes )
             {
+                if ( e.m_part == PartE::PLUCK )
+                {
+                    // 03.12.2026: the pluck's surprise note went a whole tone up, out of the key over the minor v.
+                    const int  bar = std::min( static_cast<int>( e.m_beat / 4.0 ), plan.m_bars - 1 );
+                    const int  shift = h.m_shift[static_cast<size_t>( bar )];
+                    const int  rel = ( ( e.m_pitch % 12 - key - shift ) % 12 + 12 ) % 12;
+                    const bool aeolian = scale == static_cast<int>( ScaleE::HARMONIC_MINOR ) ||
+                                         scale == static_cast<int>( ScaleE::MINOR_PENTATONIC );
+                    const int  pc = e.m_pitch % 12;
+                    pluckOff += !inScale( aeolian ? static_cast<int>( ScaleE::AEOLIAN ) : scale, rel ) &&
+                                pc != h.pc( bar, 0 ) && pc != h.pc( bar, 1 ) && pc != h.pc( bar, 2 );
+                    continue;
+                }
                 if ( e.m_part != PartE::LEAD && e.m_part != PartE::PIANO ) continue;
                 ++n;
                 const int  bar = std::min( static_cast<int>( e.m_beat / 4.0 ), plan.m_bars - 1 );
@@ -1131,6 +1174,7 @@ void testMelody()
     check( empty == 0, "every track has its lead", fmt( "%d notes in 12 tracks", notes ) );
     check( offChord == 0, "every note on a beat is a tone of its chord", fmt( "%d not", offChord ) );
     check( offScale == 0, "every note is a tone of the scale or the chord", fmt( "%d not", offScale ) );
+    check( pluckOff == 0, "and every note of the pluck, its surprises too", fmt( "%d not", pluckOff ) );
     check( register_ == 0, "the register between E3 and C7", fmt( "%d outside", register_ ) );
     check( hits == 0, "no two bars of a known track", fmt( "%d tracks with a hit", hits ) );
 }

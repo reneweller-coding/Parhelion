@@ -239,8 +239,11 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             case BassPatternE::WALKING:
             {
                 // Longer notes with syncopes on the "and" of 2 and 4 (Dok. 3), the fifth and the octave on the way.
+                // The fifth is the chord's own (03.12.2026): a perfect fifth over a diminished chord (Dorian's vi,
+                // Phrygian's v) was a tritone against the pad's fifth (D#3 under G# B D in B Dorian).
                 static const double At[4] = { 0.5, 0.5, 0.5, 0.5 };
-                const int           tone = q == 1 ? 7 : q == 3 ? 12 : 0;
+                const int           fifth = ( ( harm.pc( bar, 2 ) - rootPc ) % 12 + 12 ) % 12;
+                const int           tone = q == 1 ? fifth : q == 3 ? 12 : 0;
                 const double        len = ( q == 1 || q == 3 ) ? 0.45 : 0.3;
                 if ( subOn ) note( beat + At[q], len, PartE::SUB, sub + ( tone == 12 ? 0 : tone == 7 ? 0 : 0 ), 1.0f );
                 if ( bassOn ) note( beat + At[q], len, PartE::BASS, mid + tone, q == 1 || q == 3 ? 0.95f : 0.8f );
@@ -406,12 +409,20 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             const Section &before = plan.m_sections[si - 1];
             if ( before.m_kind == SectionKindE::BUILD || before.m_kind == SectionKindE::BREAK )
             {
-                const int rollPitch = atOrAbove( harm.pc( bar - 1, 0 ), 40 );
+                // A timpanist's roll is no clock (03.12.2026): strokes exactly a sixteenth apart drive the ringing
+                // membrane at the roll's rate, and the drum sounded the multiple of that rate nearest its note instead
+                // of the note (G2's roll at 138 BPM on 101.3 Hz for 98, +56 cents; up to a quarter tone and more by
+                // key and tempo). The hands' few milliseconds either way leave the drum its own note.
+                Rng jr;
+                jr.seed( mixSeed( stream( "orchestra" ), 0x524F4C4Cull + si ) );   // "ROLL"
+                const double jitter = 0.006 * bpm / 60.0;                          // 6 ms in beats
+                const int    rollPitch = atOrAbove( harm.pc( bar - 1, 0 ), 40 );
                 for ( double t = s.m_beat - 8.0; t < s.m_beat - 1e-9; )
                 {
                     const double pos = ( t - ( s.m_beat - 8.0 ) ) / 8.0;
                     const double step = pos < 0.5 ? 0.25 : 0.125;
-                    note( t, step * 0.9, PartE::TIMPANI, rollPitch, static_cast<float>( 0.3 + 0.6 * pos ) );
+                    note( t + jitter * jr.bipolar(), step * 0.9, PartE::TIMPANI, rollPitch,
+                          static_cast<float>( 0.3 + 0.6 * pos ) );
                     t += step;
                 }
             }
@@ -590,6 +601,21 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     // in the knob's key, A, whatever the track's was: found by Tools/eval_report.py on a set, 29.09.2026).
     knob( p.id( ModuleE::COMPOSE, 0, compose::KEY ), static_cast<float>( key ) );
     knob( p.id( ModuleE::COMPOSE, 0, compose::SCALE ), static_cast<float>( scale ) );
+    {
+        // The key change reaches the kick, the kit and the effects as well (03.12.2026): the notes moved a minor third
+        // up, the knob stayed, and the kick tuned to the first key rang on under the second (C minor's G1 under D#
+        // minor, its major third). A step to the new key where it changes; every track starts from its own key, so a
+        // set's next track on this deck does not inherit the step.
+        const int keyId = p.id( ModuleE::COMPOSE, 0, compose::KEY );
+        step( keyId, 0.0, 0.0f );
+        if ( harm.m_changeBar >= 0 )
+        {
+            const int moved = ( key + harm.m_shift[static_cast<size_t>( harm.m_changeBar )] ) % 12;
+            step( keyId, 4.0 * harm.m_changeBar,
+                  p.toNormalised( keyId, static_cast<float>( moved ) ) -
+                      p.toNormalised( keyId, static_cast<float>( key ) ) );
+        }
+    }
     knob( p.id( ModuleE::BASS, 0, synth::DUCK ), prof.m_bassDuckDb );
     knob( p.id( ModuleE::ACID, 0, synth::DUCK ), prof.m_bassDuckDb );
     knob( p.id( ModuleE::SUB, 0, sub::DUCK ), prof.m_bassDuckDb + 3.0f );

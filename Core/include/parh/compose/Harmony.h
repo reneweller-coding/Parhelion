@@ -67,11 +67,13 @@ struct Harmony
  */
 void drawKey( const StyleProfile &prof, Rng &r, int &key, int &scale );
 /**
- * @brief The chord on @p degree of @p scale (triads in thirds on the chord scale described above).
+ * @brief The chord on @p degree of @p scale (triads in thirds on the chord scale described above); a diminished one
+ *        gives way to the major triad a third below (Dorian's vi to IV, Phrygian's v to III; 03.12.2026).
  * @param[in] scale      the mode
  * @param[in] degree     the degree
  * @param[in] majorFive  true for a major chord on the fifth
  * @return the chord
+ * @author Rene Weller
  */
 Chord chordOn( int scale, int degree, bool majorFive = false );
 /**
