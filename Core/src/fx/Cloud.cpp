@@ -61,7 +61,10 @@ void GrainCloud::spawn()
     Grain &g = m_g[k];
     g.m_length = std::max( 64, static_cast<int>( m_sizeS * ( 0.7f + 0.6f * uLen ) * static_cast<float>( m_sr ) ) );
     g.m_rate = 1.0;
-    if ( uPitch < m_pitch ) g.m_rate = uWhich < 0.4f ? 0.5 : ( uWhich < 0.7f ? 2.0 : 1.5 );
+    // An octave down or up, no longer a fifth (03.12.2026): a grain is a whole chord, and a fifth over it put the
+    // fifth of each of its tones in -- F# over every B of A minor (the VII's and the v's chords), out of the key; the
+    // cloud carried twice the pad's out-of-scale energy (harmony_check, Dream House seed 5: 10.7 % against 5.9 %).
+    if ( uPitch < m_pitch ) g.m_rate = uWhich < 0.4f ? 0.5 : 2.0;
     // It starts Spray seconds back at most, and never reads past the write head (a grain an octave up reads twice as fast).
     const double reach = g.m_length * g.m_rate + 2.0;
     const double back = std::max( reach, static_cast<double>( uBack ) * m_spray * m_sr );

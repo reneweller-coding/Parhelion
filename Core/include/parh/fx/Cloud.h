@@ -5,7 +5,8 @@
  *
  * A history of the last five seconds of what the pad and the keys (the piano, the pluck) send into it; grains read out of it -- a Poisson
  * stream of Density a second, each Size ms long (0.7 .. 1.3 of it), starting up to Spray seconds back, at the pitch it was
- * played or, with the chance Pitch, an octave down (0.4), an octave up (0.3) or a fifth up (0.3), under a Hann window,
+ * played or, with the chance Pitch, an octave down (0.4) or up (0.6; a fifth up until 03.12.2026, out of the key over
+ * the scale's second degree), under a Hann window,
  * panned across the field. Its output goes into the plate as well as into the mix, so the grains sit in a room.
  *
  * Noctuary's GrainCloud (Core/include/ambient/Cloud.h at 7a48fdd) is the model, not the source: its Aetherizer half --
