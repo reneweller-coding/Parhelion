@@ -25,6 +25,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+from scipy.signal import lfilter
+
+import soundcheck
 
 SR = 48000
 SHORT_N, LONG_N = 36000, 144000
@@ -169,8 +172,9 @@ SYNTHS = ["bass", "acid", "lead", "counter", "pluck", "arp", "pad", "stab"]
 # What a preset may do before it is listed: the short note's heard pitch (cents beside the note), the share of the
 # low partials beside the harmonics of the note and of its second oscillator, the share of the fundamental's energy
 # further than a semitone from it, and the centre of the long note (cents).
+FAINT = 15.0   # dB under the synth's median: too faint to have a place in the mix
 LIMITS = dict(s_mean=35.0, unexplained=0.10, out100=0.10, if_mean=12.0)
-KEYS = ["silent", "steady", "win_s", "c_mean", "c_rms", "c_peak", "out15", "out25", "out50", "out100", "own", "partner",
+KEYS = ["silent", "level", "steady", "win_s", "c_mean", "c_rms", "c_peak", "out15", "out25", "out50", "out100", "own", "partner",
         "unexplained", "rest_at", "fund_share", "if_mean", "if_rms", "if_out25", "if_out50", "s_mean", "s_out25",
         "s_out50", "s_out100", "s_onset", "s_settle_ms", "s_dur_ms"]
 PARAMS = ["osc", "detune", "mix", "osc2", "osc2_mix", "osc2_interval", "osc2_detune", "fm_ratio", "fm_index", "drift",
@@ -186,6 +190,15 @@ def write_rows(base, rows):
             fo.write(chr(9).join(("%.5g" % r[k] if isinstance(r.get(k), float) else str(r.get(k, ""))) for k in cols) + chr(10))
 
 
+def level(x):
+    """The loudest 100 ms of a note, K-weighted, in LUFS (23.12.2026: Ephemeris had presets next to silent)."""
+    shelf, hp = soundcheck._biquads(SR)
+    y = lfilter(*hp, lfilter(*shelf, x, axis=0), axis=0)
+    hop = SR // 10
+    e = (y[: len(y) // hop * hop] ** 2).sum(1).reshape(-1, hop).mean(1)
+    return float(-0.691 + 10 * np.log10(e.max() + 1e-12))
+
+
 def analyse(base):
     """Measures <base>.f32 by <base>.tsv and writes <base>.res.tsv; returns the rows as dicts."""
     rows = [l.rstrip("\n").split("\t") for l in open(base + ".tsv", encoding="latin1")]
@@ -196,6 +209,7 @@ def analyse(base):
         f0 = hz(PITCH[synth])
         x = np.asarray(data[i], dtype=np.float64)
         r = dict(synth=synth, index=idx, group=group, name=name)
+        r["level"] = level(x)
         if (x[SHORT_N:] ** 2).sum() < 1e-12:
             r["silent"] = 1
         else:
@@ -238,6 +252,10 @@ def report(synth, rows):
     for r in rows:
         groups.setdefault(r["group"], []).append(r)
     print("== %s: %d presets" % (synth, len(rows)))
+    typical = float(np.median([r["level"] for r in rows]))
+    faint = sorted((r["level"], r["group"], r["name"]) for r in rows if r["level"] < typical - FAINT)
+    print("   median level %.1f LUFS; %d presets more than %g dB under it%s" % (
+        typical, len(faint), FAINT, ": " + ", ".join("%s/%s %.0f" % (g, n, v) for v, g, n in faint[:8]) if faint else ""))
     print("   %-18s %8s %8s %8s %8s %6s" % ("group", "short ct", "long ct", "beside", ">100 ct", "over"))
     total = 0
     for g, rs in groups.items():

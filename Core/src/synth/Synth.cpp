@@ -200,9 +200,9 @@ void MonoSynth::process( float *L, float *R, int n )
                                           std::pow( 2.0, static_cast<double>( m_cutOct ) +
                                                              ( m_envAmt + m_envAdd + accentOct ) * m_fenv ) );
             const float g = static_cast<float>( std::tan( PiD * fc / sr2 ) );
-            // The knee: transparent under 1, then towards 2. A cutoff moved fast by the envelope pumps the integrators of
-            // the diode ladder, the Polivoks and the Wasp at full resonance far beyond any input (peaks of 27 in the self
-            // test); at 2x, so the knee's harmonics are filtered by the downsampler.
+            // The knee: transparent under 1, then towards 2, for a filter ringing at full resonance; at 2x, so its
+            // harmonics are filtered by the downsampler. The peaks of 27 it was built for are cured where they arose
+            // (MaxStageGain, Filters.h, 23.12.2026).
             const float f = m_filt.tick( m_model, x * 0.5f, g, k, 0.0f );
             const float a = std::fabs( f );
             pair[h] = a <= 1.0f ? f : std::copysign( 1.0f + std::tanh( a - 1.0f ), f );

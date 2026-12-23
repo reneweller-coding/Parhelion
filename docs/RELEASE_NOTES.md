@@ -11,7 +11,8 @@ third and a ninth over every note, and two oscillators in unison stood up to 16 
 **Filters that move** (23.12.2026). Pluck, lead and arp open over a whole breakdown and buildup into the drop, sway while
 they are open, dive at the end of a phrase and snap back on the one; now and then a buildup wobbles faster and faster.
 The 303's long cutoff rides, cut short every eight bars until now, play to their end. The main drop colours its voices
-differently from the first, and the tracks of a style share fewer sounds.
+differently from the first, and the tracks of a style share fewer sounds. The diode
+ladder, the Polivoks and the Wasp no longer distort when envelope and keyboard take them past 30 kHz.
 
 **A better piano.** Its hammers are now Stulov's measured set (stiffness, exponent, hysteresis and mass key by key,
 the felt's hysteresis integrated exactly), and each instrument is voiced against several of Pianoteq's at once: the

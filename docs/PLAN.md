@@ -713,6 +713,12 @@ aus Phosphene, vor dessen Korrektur. Antwort auf die Frage des Nutzers: ja, auch
   Median 6 von 16 bis 64 Takten). Die Drift in Deep schnitt ebenso das Öffnen des Pads im Breakdown ab. Auf einem Knopf gilt
   die zuletzt begonnene Geste.
 
+*Filter:* Diodenleiter, Polivoks und Wasp liefen davon, wenn Hüllkurve und Tastatur die Grenzfrequenz über 30 kHz trugen
+(am höchsten Cutoff bis zum 34-Fachen; die Diodenleiter nur bei hoher Resonanz). Das Knie hinter dem Filter fing die Spitzen
+auf dem Doppelten ab, die Verzerrung blieb. Der Integrator geht jetzt nur bis 28 kHz (`MaxStageGain`, Filters.h, gefunden in
+Ephemeris); `testFilterTop` misst alle neun Modelle. Die Preset-Prüfung misst auch die Lautheit: kein Preset (jedes achte)
+liegt mehr als 15 dB unter dem Median seines Synths.
+
 *Mehr Klänge:* Die Gruppen werden nach dem Quadrat ihres Gewichts gezogen (vorher der dritten Potenz), die Helligkeit
 breiter, und Acid hat für Lead, Pad und Pluck mehr Gruppen zur Wahl.
 
