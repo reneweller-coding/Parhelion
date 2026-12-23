@@ -719,6 +719,20 @@ auf dem Doppelten ab, die Verzerrung blieb. Der Integrator geht jetzt nur bis 28
 Ephemeris); `testFilterTop` misst alle neun Modelle. Die Preset-Prüfung misst auch die Lautheit: kein Preset (jedes achte)
 liegt mehr als 15 dB unter dem Median seines Synths.
 
+**Akkordwendung und feste Prüfungen (23.12.2026).** Nutzer, zu einer Liste von Vorschlägen: "3-7 Bitte einbauen".
+- *Die Wendung* (`composeHarmony`, `Turns`): Bis zum Main-Drop läuft die Akkordfolge wie bisher, damit man sie lernt. Ab
+  ihm wechselt in jedem zweiten Durchlauf ein Akkord in einen verwandten: i-VI-III-VII wird zu i-VI-iv-VII, i-iv-VI-VII zu
+  i-III-VI-VII. Anfang und Rückweg der Folge bleiben. Gibt es nur einen Drop, beginnt es in seiner zweiten Hälfte. In etwa
+  vier von fünf Tracks; Acid mit seiner stehenden Harmonie nie. Töne des Themas, die ihren Akkord verlieren, rücken mit
+  (`fitsAt`), der Rest der Hook bleibt. `testHarmony` prüft: vor dem Main-Drop keine Wendung, nie mehr als ein Akkord.
+- *Reibung* (`Tools/harmonycheck.py`, ctest `harmonycheck`): zwölf Seeds je Stil, nur die Noten, mit Grenzen für den Median
+  (1,5 %), den schlimmsten Seed (4 %) und die Töne außerhalb der Leiter.
+  Ihr erster Fund: In Uplifting, Seed 5 stand in jeder Zelle des Riffs eine durchgehende Sechzehntel einen Halbton neben dem
+  Pad, 7,7 % des Tracks. Solche Töne wählt das Motiv jetzt selten, und wo sich mehr als zwei in zwei Takten häufen, werden
+  sie neu gezogen (`rubs`, `thin`, Melody.cpp). Schlimmster Seed jetzt 1,1 % (Uplifting), über alle Stile 2,1 %.
+- *Platz im Mix* (`Tools/soundcheck.py`, `PLACES`): Eine Stimme, die im Mix verschwindet oder über ihm schreit, lässt den
+  Klangvergleich fehlschlagen; `--update` nimmt einen solchen Stand nicht auf. Stumme Presets findet `testPresetBank`.
+
 *Mehr Klänge:* Die Gruppen werden nach dem Quadrat ihres Gewichts gezogen (vorher der dritten Potenz), die Helligkeit
 breiter, und Acid hat für Lead, Pad und Pluck mehr Gruppen zur Wahl.
 

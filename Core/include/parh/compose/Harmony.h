@@ -49,6 +49,7 @@ struct Harmony
     std::vector<Chord> m_bars;              ///< the chord of every bar
     std::vector<int>   m_shift;   ///< the key change in semitones from each bar on (0, or 3 after the Cinematic change)
     int                m_changeBar = -1;   ///< where the key changes (-1: never)
+    int                m_turnBar = -1;     ///< from where every second pass of the loop takes the turn (-1: never)
     /**
      * @brief The absolute pitch class of the chord's tone @p i at @p bar.
      * @param[in] bar  the bar

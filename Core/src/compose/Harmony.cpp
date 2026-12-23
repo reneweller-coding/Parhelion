@@ -4,6 +4,7 @@
  * @author Rene Weller
  */
 #include "parh/compose/Harmony.h"
+#include "parh/Dsp.h"
 #include <algorithm>
 #include <cmath>
 
@@ -36,6 +37,25 @@ const int MajorDegrees[Progressions][4] = {
     { 3, 4, 0, 0 },   // IV-V-I
     { 0, 5, 3, 4 },   // I-vi-IV-V
     { 5, 3, 4, 2 },   // vi-IV-V-iii
+};
+
+/** @brief A loop's other pass: which of its four chords changes, and into which degree (minor, major). */
+struct Turn
+{
+    int m_step;    ///< the chord of the loop, 0-based
+    int m_minor;   ///< its degree in a minor key
+    int m_major;   ///< its degree in a major key
+};
+/**
+ * @brief The turns (23.12.2026): one chord gives way to one that shares its function -- the subdominant for the relative
+ *        major or for the sixth, the relative major for the subdominant --, the loop's start and its way back stay.
+ */
+const Turn Turns[Progressions] = {
+    { 2, 3, 1 },   // i-VI-iv-VII; vi-IV-ii-V
+    { 2, 3, 2 },   // i-VII-iv-VII; I-V-iii-IV
+    { 0, 3, 1 },   // iv-VII-i; ii-V-I
+    { 1, 2, 2 },   // i-III-VI-VII; I-iii-IV-V
+    { 1, 3, 1 },   // i-iv-VII-v; vi-ii-V-iii
 };
 
 }   // namespace
@@ -122,6 +142,37 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
                              breakdown && prog == static_cast<int>( ProgressionE::TENSION ) &&
                                  scale == static_cast<int>( ScaleE::HARMONIC_MINOR ) );
             h.m_bars[static_cast<size_t>( start + b )] = c;
+        }
+    }
+    // The turn (23.12.2026): the loop is learnt up to the main drop; from there on every second pass changes one chord, and
+    // the theme's tones that lose theirs move with it. One loop from the first bar to the last was what made the long
+    // tracks stand still. A fifth of the tracks keep it. Where a chord of the pass would come twice in a row (Dorian's
+    // sixth is its fourth, chordOn), the pass stays.
+    Rng t;
+    t.seed( mixSeed( seed, 0x7475726Eull ) );
+    if ( !acid && plan.m_mainDrop >= 0 && t.uniform() < 0.8f )
+    {
+        const size_t md = static_cast<size_t>( plan.m_mainDrop );
+        bool         earlier = false;
+        for ( size_t si = 0; si < md; ++si ) earlier = earlier || plan.m_sections[si].m_kind == SectionKindE::DROP;
+        const Section &main = plan.m_sections[md];
+        const int      from = static_cast<int>( ( main.m_beat + ( earlier ? 0.0 : 0.5 * main.m_length ) ) / 4.0 );
+        const int      per = std::max( 1, prof.m_barsPerChord );
+        const Turn    &turn = Turns[h.m_progression];
+        const Chord    other = chordOn( scale, major ? turn.m_major : turn.m_minor );
+        auto           loop = [&]( int step ) { return chordOn( scale, degreeOf( h.m_progression, step ) ).m_degree; };
+        const bool     twice = other.m_degree == loop( turn.m_step + 1 ) || other.m_degree == loop( turn.m_step + 3 );
+        for ( size_t si = md; si < plan.m_sections.size() && !twice; ++si )
+        {
+            const Section &s = plan.m_sections[si];
+            if ( s.m_kind == SectionKindE::BREAKDOWN || s.m_kind == SectionKindE::BREAK ) continue;
+            const int start = static_cast<int>( s.m_beat / 4.0 ), n = static_cast<int>( s.m_length / 4.0 );
+            for ( int b = 0; b < n; ++b )
+            {
+                if ( start + b < from || ( b / per / 4 ) % 2 == 0 || ( b / per ) % 4 != turn.m_step ) continue;
+                h.m_bars[static_cast<size_t>( start + b )] = other;
+                if ( h.m_turnBar < 0 ) h.m_turnBar = start + b;
+            }
         }
     }
     // The lift: the last two bars before every drop hold VII (in major: V), the drop resolves to i.

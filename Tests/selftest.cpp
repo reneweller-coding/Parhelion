@@ -774,6 +774,42 @@ void testHarmony()
             }
         }
     }
+    // The turn (23.12.2026): from the main drop on every second pass of the loop changes one chord, before it none.
+    int tracks = 0, turned = 0, early = 0, wide = 0;
+    for ( int st = 0; st < static_cast<int>( StyleE::COUNT ); ++st )
+    {
+        const StyleProfile &prof = styleProfile( static_cast<StyleE>( st ) );
+        if ( prof.m_barsPerChord >= 16 ) continue;
+        for ( uint64_t seed = 1; seed <= 12; ++seed )
+        {
+            Rng r;
+            r.seed( seed );
+            int key, scale;
+            drawKey( prof, r, key, scale );
+            const Plan    plan = planTrack( prof, 256, seed );
+            const Harmony h = composeHarmony( plan, prof, key, scale, seed * 7 );
+            if ( plan.m_mainDrop < 0 ) continue;
+            ++tracks;
+            const Section &s = plan.m_sections[static_cast<size_t>( plan.m_mainDrop )];
+            const int      start = static_cast<int>( s.m_beat / 4.0 ), n = static_cast<int>( s.m_length / 4.0 );
+            const int      pass = 4 * std::max( 1, prof.m_barsPerChord );
+            turned += h.m_turnBar >= 0;
+            early += h.m_turnBar >= 0 && h.m_turnBar < start;
+            // Two passes side by side: no more than one chord apart.
+            for ( int b = start; b + 2 * pass <= start + n; b += 2 * pass )
+            {
+                int apart = 0;
+                for ( int k = 0; k < pass; k += prof.m_barsPerChord )
+                    apart += h.m_bars[static_cast<size_t>( b + k )].m_degree !=
+                             h.m_bars[static_cast<size_t>( b + pass + k )].m_degree;
+                wide += apart > 1;
+            }
+        }
+    }
+    check(
+        turned >= tracks / 2 && turned < tracks && early == 0 && wide == 0,
+        "from the main drop on every second pass of the loop turns one chord",
+        fmt( "%d of %d tracks, %d before the main drop, %d passes with more than one", turned, tracks, early, wide ) );
     check( liftBad == 0, "the two bars before a drop on VII (major: V)", fmt( "%d drops", liftBad ) );
     check( resolveBad == 0, "the drop resolves on the tonic chord", fmt( "%d drops", resolveBad ) );
     check( scaleBad == 0, "every chord tone in the chord's scale (the major V of harmonic minor aside)",

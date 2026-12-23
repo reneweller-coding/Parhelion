@@ -14,6 +14,9 @@ The 303's long cutoff rides, cut short every eight bars until now, play to their
 differently from the first, and the tracks of a style share fewer sounds. The diode
 ladder, the Polivoks and the Wasp no longer distort when envelope and keyboard take them past 30 kHz.
 
+**Chords that turn** (23.12.2026). From the main drop on, every second pass of the chord loop changes one chord for a
+relative of it, and the hook bends with it: the loop you know, seen from another side.
+
 **A better piano.** Its hammers are now Stulov's measured set (stiffness, exponent, hysteresis and mass key by key,
 the felt's hysteresis integrated exactly), and each instrument is voiced against several of Pianoteq's at once: the
 grand against eight concert grands (closer to every one of them), the upright against three uprights, Soft against
@@ -107,7 +110,8 @@ score cues; `Tools/demo/make_demos.py` renders them all again.
 
 **Behind the panel.** A sound check (`Tools/soundcheck.py`, `ctest -L sound`): five styles, a track each, and their stems, measured by loudness
 (BS.1770) against `Tests/golden/soundcheck.json`, so a change that makes a style louder, quieter or emptier shows up
-before anybody listens. A CI run on every push (GitHub Actions: the build and the tests on Windows, the documentation
+before anybody listens; a voice too low to hear or over all the others fails it. A harmony check
+(`Tools/harmonycheck.py`, ctest `harmonycheck`): twelve seeds a style, the time their notes grate. A CI run on every push (GitHub Actions: the build and the tests on Windows, the documentation
 check on Linux) that nobody waits for. One release script for the family (`Deploy/publish_release.ps1`: the notes from
 this file, the checksums, the tag, the release).
 

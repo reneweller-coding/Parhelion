@@ -59,6 +59,7 @@ if(PARH_BUILD_TOOLS)
     family_doccheck()   # every entity documented (cmake/Family.cmake, 01.10.2026)
     add_subdirectory(Tools/render)
     family_soundcheck(parh_render)   # the sound regression check (Tools/soundcheck.py, 02.10.2026)
+    family_harmonycheck(parh_render)   # how much of the scores grates (Tools/harmonycheck.py, 23.12.2026)
     add_subdirectory(Tools/pianoprobe)
     add_subdirectory(Tools/orchprobe)
     # Every preset against the pitch of its note (Tools/tuning_audit.py).

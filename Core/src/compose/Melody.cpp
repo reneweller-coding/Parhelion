@@ -313,6 +313,23 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         }
         return true;
     };
+    // Whether note @p k, passing, stands a semitone from the chord (allowed above, once in a while): one such sixteenth in
+    // every cell of a riff rang against the pad for a fifth of the bar (Uplifting, seed 5: 7.7 % of the track).
+    auto rubs = [&]( const Motif &m, size_t k, int bar, int step )
+    {
+        const int b = clampBar( h, bar + m.m_on[k] / 16 );
+        const int p = stepPitch( step, base, scaleAt( f, h, b ) ) + h.m_shift[static_cast<size_t>( b )];
+        return !chordHas( h, b, p ) && ( chordHas( h, b, p - 1 ) || chordHas( h, b, p + 1 ) );
+    };
+    // More than two of them in two bars: they are all drawn again.
+    auto thin = [&]( const Motif &m, int bar, std::vector<int> &fixed )
+    {
+        std::vector<size_t> rubbing;
+        for ( size_t k = 0; k < fixed.size(); ++k )
+            if ( fixed[k] >= 0 && rubs( m, k, bar, fixed[k] ) ) rubbing.push_back( k );
+        if ( rubbing.size() > 2 )
+            for ( const size_t k : rubbing ) fixed[k] = -1;
+    };
     // The steps under the constraints; @p fixed: a step per note that stays (-1: drawn), @p lift: the range moved up,
     // @p cadence: the last note on the tonic where the chord has it.
     auto drawSteps =
@@ -350,7 +367,9 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             if ( std::abs( d ) <= 2 ) return d < 0 ? 1.6 : d == 0 ? 1.2 : 1.0;
             return std::abs( d ) <= 4 ? 0.5 : 0.1;
         };
-        return sampleConstrained( model, n, allowed, shape, g, m.m_steps );
+        auto weigh = [&]( int i, int before, int prevStep, int s )
+        { return shape( i, before, prevStep, s ) * ( rubs( m, static_cast<size_t>( i ), bar, s ) ? 0.2 : 1.0 ); };
+        return sampleConstrained( model, n, allowed, weigh, g, m.m_steps );
     };
     // A motif's notes at @p bar that fit its chords (-1 where a tone has lost its chord).
     auto fitting = [&]( const Motif &m, int bar )
@@ -358,6 +377,7 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         std::vector<int> fixed( m.m_steps.size(), -1 );
         for ( size_t k = 0; k < m.m_steps.size(); ++k )
             if ( fitsAt( m, k, bar, m.m_steps[k] ) ) fixed[k] = m.m_steps[k];
+        thin( m, bar, fixed );
         return fixed;
     };
     // The riff's repetition: every cell sounds the first one's steps, the last two notes of the second and the fourth
@@ -382,6 +402,7 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             const int st = first[static_cast<size_t>( m.m_on[k] % 8 )];
             if ( st >= 0 && fitsAt( m, k, bar, st ) ) fixed[k] = st;
         }
+        thin( m, bar, fixed );
         return fixed;
     };
     // @p rhythm: whose rhythm the motif takes (null: its own).
