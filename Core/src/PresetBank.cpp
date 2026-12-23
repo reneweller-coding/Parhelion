@@ -426,9 +426,10 @@ int pickPreset( ModuleE module, int instance, const float *style, int role, Rng 
 {
     const std::vector<SoundPreset> &all = factoryPresets( module, instance );
     if ( all.empty() ) return -1;
-    // The groups by their weight in the track's styles, cubed (among those made for the lane's role): with the plain
+    // The groups by their weight in the track's styles, squared (among those made for the lane's role): with the plain
     // weights an Uplifting lead was its anthem supersaw one time in eight (sixteen groups, most of them half at home
-    // in every style); cubed, a style's own groups carry it and the others come now and then.
+    // in every style); squared, a style's own groups carry it and the others come now and then. Cubed until 23.12.2026:
+    // of two tracks of a style 35 to 45 in a hundred had the lead, the bass or the pad from one group (Acid 84).
     const int          groups = all.back().m_groupIndex + 1;
     std::vector<float> w( static_cast<size_t>( groups ), 0.0f );
     for ( int g = 0; g < groups; ++g )
@@ -438,7 +439,7 @@ int pickPreset( ModuleE module, int instance, const float *style, int role, Rng 
         float s = 0.0f;
         for ( int k = 0; k < 5; ++k ) s += first.m_style[k] * style[k];
         s = std::max( 0.0f, s );
-        w[static_cast<size_t>( g )] = s * s * s * ( prefs != nullptr ? prefs->group( first.m_group ) : 1.0f );
+        w[static_cast<size_t>( g )] = s * s * ( prefs != nullptr ? prefs->group( first.m_group ) : 1.0f );
     }
     float total = 0.0f;
     for ( float x : w ) total += x;
@@ -457,14 +458,14 @@ int pickPreset( ModuleE module, int instance, const float *style, int role, Rng 
         }
     }
     while ( w[static_cast<size_t>( g )] <= 0.0f && g > 0 ) --g;
-    // The row (the adjective, dark to bright) around the styles' brightness, a bell of a row and a half; the column (the
-    // noun) free. Drawn evenly, half the sounds came darker than the style (a Progressive track at a centroid of 220 Hz,
+    // The row (the adjective, dark to bright) around the styles' brightness, a bell of two rows (one and a half until
+    // 23.12.2026); the column (the noun) free. Drawn evenly, half the sounds came darker than the style (a Progressive track at a centroid of 220 Hz,
     // its references 420 to 800).
     const float target = 7.0f * styleBrightness( style );
     float       rw[8], rs = 0.0f;
     for ( int r = 0; r < 8; ++r )
     {
-        const float d = ( static_cast<float>( r ) - target ) / 1.5f;
+        const float d = ( static_cast<float>( r ) - target ) / 2.0f;
         rw[r] = std::exp( -0.5f * d * d );
         rs += rw[r];
     }

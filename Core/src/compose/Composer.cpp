@@ -65,6 +65,165 @@ bool contains( const std::vector<int> &v, int x )
     return std::find( v.begin(), v.end(), x ) != v.end();
 }
 
+/**
+ * @brief The filter runs of the pluck, the lead and the arp, and the main drop's own colour (23.12.2026). Until then these
+ *        filters were shut or open, a step every eight bars; 73 % of the tonal parts did not move for 32 bars and more.
+ *
+ * - Shut in the plan: a long opening over the whole stretch, three to four octaves (poly.cutoff is ten octaves wide),
+ *   up to the preset's own cutoff where a drop follows, the resonance rising with it and back on the drop.
+ * - In a build now and then a wobble instead, its rate climbing from halves to sixteenths.
+ * - Open: a slow arc, each voice's of its own length, so no two move together; and in every second phrase of 16 bars one
+ *   of the voices makes a run at its end: a dive over the last bar that snaps open on the one, or two bars of a stepped
+ *   filter.
+ * - The main drop: two or three of the sound's own knobs moved from where the first drop had them.
+ *
+ * A voice's cutoff has one gesture at a time (Deck.cpp: the last begun counts), so every run is written here.
+ * @param[in,out] sc    the score
+ * @param[in]     plan  the track's plan
+ * @param[in]     p     the knobs
+ * @param[in]     seed  the stream's seed
+ */
+void writeFilterRuns( Score &sc, const Plan &plan, const ParamStore &p, uint64_t seed )
+{
+    Rng r;
+    r.seed( seed );
+    auto ramp = [&]( int id, double beat, double len, float from, float to, GestureShapeE shape )
+    { sc.m_gestures.push_back( Gesture{ id, beat, len, from, to, shape, 0 } ); };
+    struct Voice
+    {
+        LayerE        m_layer;      ///< its layer in the plan
+        PolyInstanceE m_instance;   ///< its synth
+        float         m_low;        ///< the cutoff's offset where the plan shuts it
+        int           m_arc;        ///< the length of its slow arc, bars
+    };
+    const Voice voices[3] = { { LayerE::PLUCK, PolyInstanceE::PLUCK, -0.32f, 8 + 8 * r.below( 2 ) },
+                              { LayerE::LEAD, PolyInstanceE::LEAD, -0.36f, 16 },
+                              { LayerE::ARP, PolyInstanceE::ARP, -0.32f, r.below( 2 ) == 0 ? 12 : 32 } };
+    // Which voice makes the run at the end of a phrase of 16 bars (-1: none), and which run.
+    std::vector<std::pair<int, int>> runs( static_cast<size_t>( plan.m_bars / 16 + 1 ), { -1, 0 } );
+    for ( size_t k = 0; k < runs.size(); ++k )
+    {
+        const int   voice = r.below( 3 ), kind = r.uniform() < 0.6f ? 0 : 1;   // 0 the dive, 1 the stepped filter
+        const float coin = r.uniform();
+        if ( coin < 0.5f ) runs[k] = { voice, kind };
+    }
+    for ( int v = 0; v < 3; ++v )
+    {
+        const Voice &vo = voices[v];
+        const int    cut = p.id( ModuleE::POLY, static_cast<int>( vo.m_instance ), poly::CUTOFF );
+        const int    res = p.id( ModuleE::POLY, static_cast<int>( vo.m_instance ), poly::RESONANCE );
+        Rng          vr;
+        vr.seed( mixSeed( seed, static_cast<uint64_t>( v ) + 1 ) );
+        int bar = 0;
+        while ( bar < plan.m_bars )
+        {
+            const LayerStateE st = plan.at( bar, vo.m_layer );
+            const int         sec = plan.sectionAt( bar );
+            // The stretch: the bars from here in one state (a shut one across sections, an open one within its own).
+            int end = bar + 1;
+            while ( end < plan.m_bars && plan.at( end, vo.m_layer ) == st &&
+                    ( st == LayerStateE::FILTERED || plan.sectionAt( end ) == sec ) )
+                ++end;
+            const double at = 4.0 * bar, beats = 4.0 * ( end - bar );
+            const int    next = end < plan.m_bars ? plan.sectionAt( end ) : -1;
+            const bool   intoDrop =
+                next >= 0 && next != sec && plan.m_sections[static_cast<size_t>( next )].m_kind == SectionKindE::DROP;
+            const bool build =
+                sec >= 0 && plan.m_sections[static_cast<size_t>( sec )].m_kind == SectionKindE::BUILD && end - bar >= 7;
+            if ( st == LayerStateE::OFF )
+            {
+                ramp( cut, at, 0.0, 0.0f, 0.0f, GestureShapeE::STEP );
+            }
+            else if ( build && intoDrop && vr.uniform() < 0.3f )
+            {
+                // The wobble that speeds up: triangles of a half, a quarter, an eighth and a sixteenth note around a
+                // centre that climbs, two bars each, the last bar open.
+                double b = at;
+                while ( b < at + beats - 4.0 )
+                {
+                    const double left = at + beats - b;
+                    const double period = left > 24.0 ? 2.0 : left > 16.0 ? 1.0 : left > 8.0 ? 0.5 : 0.25;
+                    const float  centre = vo.m_low * static_cast<float>( 0.75 * left / beats );
+                    ramp( cut, b, 0.5 * period, centre - 0.09f, centre + 0.09f, GestureShapeE::LINEAR );
+                    ramp( cut, b + 0.5 * period, 0.5 * period, centre + 0.09f, centre - 0.09f, GestureShapeE::LINEAR );
+                    b += period;
+                }
+                ramp( cut, b, 4.0, vo.m_low * 0.4f, 0.0f, GestureShapeE::EASE_IN );
+            }
+            else if ( st == LayerStateE::FILTERED || build )
+            {
+                // The long opening. To the preset's cutoff where a drop follows, else half way: the drop's is the last.
+                const float to = intoDrop ? 0.0f : vo.m_low * 0.35f;
+                ramp( cut, at, beats, vo.m_low, to, GestureShapeE::MINIMUM_JERK );
+                if ( intoDrop && beats >= 16.0 )
+                {
+                    ramp( res, at, beats, 0.0f, 0.14f, GestureShapeE::EASE_IN );
+                    ramp( res, at + beats, 0.5, 0.14f, 0.0f, GestureShapeE::LINEAR );
+                }
+            }
+            else
+            {
+                // Open: the slow arc from phrase to phrase, a run at the end of some.
+                float last = 0.0f;
+                for ( int b = bar; b < end; )
+                {
+                    const int   phraseEnd = std::min( end, ( b / 16 + 1 ) * 16 );
+                    const auto &run = runs[static_cast<size_t>( b / 16 )];
+                    const bool  mine = run.first == v && phraseEnd % 16 == 0 && phraseEnd - b >= 8;
+                    const int   runBars = !mine ? 0 : run.second == 0 ? 1 : 2;
+                    for ( int a = b; a < phraseEnd - runBars; )
+                    {
+                        const int   n = std::min( vo.m_arc - a % vo.m_arc, phraseEnd - runBars - a );
+                        const float to = ( last < -0.02f ? 0.02f : -0.13f ) + 0.08f * vr.uniform();
+                        ramp( cut, 4.0 * a, 4.0 * n, last, to, GestureShapeE::MINIMUM_JERK );
+                        last = to;
+                        a += n;
+                    }
+                    const double from = 4.0 * ( phraseEnd - runBars );
+                    if ( mine && run.second == 0 )
+                    {
+                        ramp( cut, from, 3.9, last, -0.27f, GestureShapeE::EASE_IN );
+                        ramp( cut, from + 3.9, 0.1, -0.27f, 0.02f, GestureShapeE::LINEAR );
+                        last = 0.02f;
+                    }
+                    else if ( mine )
+                    {
+                        for ( int s = 0; s < 4 * 4 * runBars; ++s )
+                        {
+                            const float to = -0.06f + 0.12f * vr.bipolar();
+                            ramp( cut, from + 0.25 * s, 0.03, last, to, GestureShapeE::LINEAR );
+                            last = to;
+                        }
+                    }
+                    b = phraseEnd;
+                }
+            }
+            bar = end;
+        }
+        // The main drop in another colour than the first: two or three of the voice's own knobs moved for its length.
+        const int mainDrop = plan.m_mainDrop;
+        if ( mainDrop < 0 ) continue;
+        const Section &d = plan.m_sections[static_cast<size_t>( mainDrop )];
+        const struct
+        {
+            int   m_knob;    ///< the knob
+            float m_reach;   ///< how far it moves, normalised
+        } colours[] = { { poly::ENV_AMOUNT, 0.10f },
+                        { poly::FILTER_DECAY, 0.14f },
+                        { poly::POSITION, 0.30f },
+                        { poly::FM_INDEX, 0.14f },
+                        { poly::AMP_RELEASE, 0.08f } };
+        for ( const auto &k : colours )
+        {
+            const float to = k.m_reach * ( vr.uniform() < 0.65f ? 1.0f : -0.6f );
+            if ( vr.uniform() >= 0.55f ) continue;
+            const int id = p.id( ModuleE::POLY, static_cast<int>( vo.m_instance ), k.m_knob );
+            ramp( id, d.m_beat, 0.0, 0.0f, to, GestureShapeE::STEP );
+            ramp( id, d.m_beat + d.m_length, 0.0, 0.0f, 0.0f, GestureShapeE::STEP );
+        }
+    }
+}
+
 }   // namespace
 
 Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req, const Curation *cur,
@@ -121,6 +280,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     mc.m_velSeed = mixSeed( seed, 0x56454Cull );   // "VEL"
     mc.m_piano = prof.m_lead == LeadKindE::PIANO;
     mc.m_anthemShare = mc.m_piano ? 1.0f : 0.7f;
+    mc.m_pluckTune = prof.m_lead == LeadKindE::PLUCK_ARP || prof.m_lead == LeadKindE::PAD;
     auto note = [&]( double beat, double len, PartE part, int pitch, float v, int shift = 0, bool accent = false,
                      bool slide = false ) { mc.note( beat, len, part, pitch, v, shift, accent, slide ); };
 
@@ -633,24 +793,15 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     const int hallDecay = p.id( ModuleE::SENDS, 0, sends::HALL_DECAY );
     const int synthLevel = p.id( ModuleE::MIX, 0, mix::SYNTH_LEVEL );
     const int hatsCut = p.id( ModuleE::MIX, 0, mix::HATS_CUT );
-    const struct
-    {
-        LayerE m_layer;
-        int    m_id;
-        float  m_filtered;
-    } Filtered[] = {
-        { LayerE::PLUCK, polyId( PolyInstanceE::PLUCK, poly::CUTOFF ), -0.3f },
-        { LayerE::LEAD, polyId( PolyInstanceE::LEAD, poly::CUTOFF ), -0.35f },
-        { LayerE::ARP, polyId( PolyInstanceE::ARP, poly::CUTOFF ), -0.3f },
-        { LayerE::ACID, p.id( ModuleE::ACID, 0, synth::CUTOFF ), -0.25f },
-        { LayerE::BASS, p.id( ModuleE::BASS, 0, synth::CUTOFF ), -0.2f },
-    };
+    // The bass is filtered or open, a step a block. The pluck, the lead and the arp have their runs below, the 303 its
+    // four curves (23.12.2026: it stood in this table as well, and as only the last gesture begun counts, a step of zero
+    // every eight bars cut its cutoff's rise short -- a median of six bars of the 16 to 64 written were heard).
     const float hatsDull = off( hatsCut, 3000.0f );
     for ( size_t b = 0; b < plan.m_blocks.size(); ++b )
     {
         const LayerBlock &blk = plan.m_blocks[b];
-        for ( const auto &f : Filtered )
-            step( f.m_id, blk.m_beat, blk.at( f.m_layer ) == LayerStateE::FILTERED ? f.m_filtered : 0.0f );
+        step( p.id( ModuleE::BASS, 0, synth::CUTOFF ), blk.m_beat,
+              blk.at( LayerE::BASS ) == LayerStateE::FILTERED ? -0.2f : 0.0f );
         step( hatsCut, blk.m_beat, blk.at( LayerE::CLOSED_HAT ) == LayerStateE::FILTERED ? hatsDull : 0.0f );
     }
     const int   padCut = polyId( PolyInstanceE::PAD, poly::CUTOFF );
@@ -770,6 +921,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         }
         if ( to > from ) ramp( padCut, from, to - from, -0.55f, -0.3f, GestureShapeE::EASE_IN );
     }
+    writeFilterRuns( sc, plan, p, mixSeed( stream( "sounds" ), 0x52554E53ull ) );   // "RUNS"
     // The 303's four curves (PLAN 5.3, Dok. 5): cutoff, resonance, envelope amount and decay rise over a phrase of 16,
     // 32 or 64 bars and jump back at its end; how far they rise follows the planner's energy, so the filter's peaks are
     // the track's (Dok. 6: "die Hoehepunkte eines Acid-Tracks sind die Filterpeaks"). A phrase never crosses a drop:
@@ -821,7 +973,17 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         for ( int bar = introEnd; bar < plan.m_bars; bar += wave )
         {
             const float c = 0.12f * dr2.bipolar(), q = 0.25f * dr2.bipolar();
-            ramp( cut, 4.0 * bar, 4.0 * wave, lastCut, c );
+            // Not in a breakdown or its build: there the pad opens (above), and a drift begun later would cut that off
+            // (23.12.2026: in Deep the breakdown's opening was never heard).
+            bool opening = false;
+            for ( int at = bar; at < std::min( bar + wave, plan.m_bars ); ++at )
+            {
+                const int sec = plan.sectionAt( at );
+                if ( sec < 0 ) continue;
+                const SectionKindE k = plan.m_sections[static_cast<size_t>( sec )].m_kind;
+                opening = opening || k == SectionKindE::BREAKDOWN || k == SectionKindE::BUILD;
+            }
+            if ( !opening ) ramp( cut, 4.0 * bar, 4.0 * wave, lastCut, c );
             ramp( pan, 4.0 * bar, 4.0 * wave, lastPan, q );
             lastCut = c;
             lastPan = q;

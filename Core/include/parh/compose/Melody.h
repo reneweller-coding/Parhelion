@@ -45,6 +45,7 @@ struct MelodyContext
     bool     m_piano =
         false;   ///< the lead is the piano's (Dream House): Part::Piano, legato, the piano corpus, no octave up
     float m_anthemShare = 0.7f;   ///< the chance of the anthem motif (long notes) over the sixteenth riff
+    bool  m_pluckTune = false;    ///< the pluck carries the tune (Progressive, Deep: no lead of their own)
     /**
      * @brief Whether a note of @p part at @p beat falls into a vacuum (the silence before a drop): it is not written.
      * @param[in] beat  the position in beats
@@ -89,7 +90,8 @@ void writeCounter( const MelodyContext &c, uint64_t seed );
  */
 void writeArp( const MelodyContext &c, uint64_t seed, bool slow );
 /**
- * @brief The pluck: a broken chord in one of the trance rhythms, a surprise every four bars.
+ * @brief The pluck: a broken chord in one of the trance rhythms, a surprise every four bars; where it carries the tune
+ *        (MelodyContext::m_pluckTune), a figure of its own instead: said, said again, answered (23.12.2026).
  * @param[in] c     the melody's context
  * @param[in] seed  the stream's seed
  */

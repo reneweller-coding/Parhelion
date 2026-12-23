@@ -107,11 +107,14 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
         const Section &s = plan.m_sections[si];
         const int      start = static_cast<int>( s.m_beat / 4.0 ), n = static_cast<int>( s.m_length / 4.0 );
         const bool     breakdown = s.m_kind == SectionKindE::BREAKDOWN || s.m_kind == SectionKindE::BREAK;
-        const int      per = std::max( 1, breakdown ? prof.m_barsPerChordBreak : prof.m_barsPerChord );
-        const int      prog = s.m_kind == SectionKindE::BREAKDOWN ? breakProg : h.m_progression;
         for ( int b = 0; b < n; ++b )
         {
-            Chord c;
+            // The slower chords and the melancholic loop are the pads' alone (23.12.2026): where the theme plays it
+            // stands on the drop's own loop, so the tune the breakdown sings is the one the drop brings back.
+            const bool theme = breakdown && plan.at( start + b, LayerE::LEAD ) == LayerStateE::ON;
+            const int  per = std::max( 1, breakdown && !theme ? prof.m_barsPerChordBreak : prof.m_barsPerChord );
+            const int  prog = s.m_kind == SectionKindE::BREAKDOWN && !theme ? breakProg : h.m_progression;
+            Chord      c;
             if ( acid )
                 c = chordOn( scale, AcidMoves[acidMoves][( ( start + b ) / 16 ) % 4] );
             else

@@ -665,6 +665,62 @@ des Nutzers.
 - Nicht gebaut: das "Jetzt" des Plugins über die Übergabe der Quest (der Parameterspeicher des Plugins gehört der einen
   Engine; Host-Sprünge, Tempowechsel und das Laden eines Sets müssten eine laufende Übergabe abbrechen).
 
+**Harmonie, Melodie, Stimmung und Filterläufe (23.12.2026).** Nutzer: "Es kommt immer wieder zu Reibungen, die Melodien
+sind nicht wirklich catchy und einprägsam, auch die Sounds wiederholen sich teils [...] (auch Soundänderungen während der
+Stücke, z.B. coole Filterläufe). Harmonisch passt immer noch nicht alles zusammen (kann das auch an Verstimmungen der
+Presets liegen?)". Gemeinsame Runde mit Ephemeris und Phosphene.
+
+*Reibungen*, gemessen an 60 Tracks (zwölf je Stil, nur die Noten; ein Halbton oder eine große Septime, auch über Oktaven,
+länger als 0,06 Schläge). Median der Spielzeit:
+
+| Stil | vorher | nachher |
+|---|---|---|
+| Dream House | 6,7 % | 0,3 % |
+| Uplifting | 2,2 % | 0,2 % |
+| Acid | 0,4 % | 0,0 % |
+| Progressive | 0,4 % | 0,0 % |
+| Deep | 0,3 % | 0,0 % |
+
+- Lead und Piano (`fitsAt`, Melody.cpp): Auf Schlag 1 und 3 und wo eine Note einen Schlag hält, steht ein Akkordton. Auf
+  den anderen Schlägen und ab einer Achtel steht nichts einen Halbton neben dem Akkord. Über den Taktstrich gehaltene Noten
+  passen zu beiden Akkorden. Vorher galt die Regel nur für die Schläge; geraspelt haben die langen Noten dazwischen.
+- Die Hook kommt über denselben Akkorden exakt wieder, die zweite Phrase übernimmt meist ihren Rhythmus, und Töne dürfen
+  sich wiederholen. Spielt der Lead im Breakdown, läuft dort die Akkordfolge des Drops.
+- Progressive und Deep haben jetzt eine Melodie im Pluck (`writePluckTune`): eine Figur von einem Takt, dreimal gespielt und
+  im vierten beantwortet, das beste von 64 Motiven.
+- Die 303 spielt ein Riff statt eines Irrwegs: Es steht, die dritte Vierergruppe jeder Sechzehn variiert es, ab dem
+  Main-Drop gilt seine zweite Form. Mit dem Grundton verschoben bleibt es in der Tonart.
+
+*Stimmung der Presets* (`Tools/tunebench`, `Tools/tuning_audit.py`, nach Phosphenes Prüfung vom 10.11.2026). Die Bank stammte
+aus Phosphene, vor dessen Korrektur. Antwort auf die Frage des Nutzers: ja, auch die Presets waren verstimmt.
+- FM-Verhältnisse auf halben Zahlen legten eine große Terz und eine None über jeden Ton. Jetzt gilt die nächste ganze Zahl.
+- Zwei Oszillatoren im Gleichklang standen bis zu 16 Cent neben der Note, jetzt höchstens 2: Beide rücken so, dass ihre
+  Mitte auf dem Ton liegt.
+- Tonhöhenfahrten (Hoover, Chirp, Rave Stab) kürzer und kleiner, die Hüllkurve der Modulation klingt mit ihrem Decay aus.
+- Über den Grenzen der Prüfung lagen 85 von 1024 Presets (jedes achte), nach diesen Korrekturen 44. Davon sind 29 Bass und
+  303: dort ist es das Glissando im Anschlag oder der Oktavpartner, kein falscher Ton.
+- Falle beim Messen: Ein schmaler Puls hat seinen Grundton 14 dB unter dem dritten Teilton, der Klick des Anschlags las sich
+  dort als 50 bis 100 Cent (Hollow Pulse, Hollow Stab: sie stimmen). Kurze Noten misst die Prüfung deshalb am stärksten
+  der ersten drei Teiltöne.
+
+*Filterläufe* (`writeFilterRuns`, Composer.cpp). 73 % der Tonstimmen standen länger als 32 Takte still.
+- Pluck, Lead und Arp öffnen aus dem Geschlossenen über die ganze Strecke in den Drop, die Resonanz steigt mit. Im Aufbau
+  kommt manchmal stattdessen ein Wobble, der von Halben zu Sechzehnteln schneller wird.
+- Offen bewegt sich jede Stimme in Bögen eigener Länge. In jeder zweiten 16-Takt-Phrase macht eine von ihnen am Ende einen
+  Lauf: einen Sturz, der auf der Eins offen steht, oder zwei Takte Stufenfilter.
+- Der Main-Drop färbt zwei oder drei Knöpfe je Stimme anders als der erste.
+- Fehler: Die Cutoff-Kurve der 303 wurde alle acht Takte von einem Schritt der Filtertabelle abgeschnitten (hörbar waren im
+  Median 6 von 16 bis 64 Takten). Die Drift in Deep schnitt ebenso das Öffnen des Pads im Breakdown ab. Auf einem Knopf gilt
+  die zuletzt begonnene Geste.
+
+*Mehr Klänge:* Die Gruppen werden nach dem Quadrat ihres Gewichts gezogen (vorher der dritten Potenz), die Helligkeit
+breiter, und Acid hat für Lead, Pad und Pluck mehr Gruppen zur Wahl.
+
+*Tests:* `testMelody` (Akkordtöne, gehaltene Noten, die Hook kehrt wieder), `testComposer` (Filterkurven, Riff),
+`testVoiceTuning` (Mitte zweier Oszillatoren, FM-Teiltöne). Der Klangvergleich ist neu aufgenommen: die Mischung bleibt
+in allen fünf Fällen innerhalb von 0,5 LU, einzelne Stimmen verschieben sich um bis zu 3,7 LU, weil andere Klänge gezogen
+werden (in Progressive ein Crash statt des Wash Ride).
+
 ## 0. Kurzfassung
 
 Ein Instrument, das aus einem Seed, einem Stilprofil und einer Set-Dramaturgie Trance komponiert und in Echtzeit

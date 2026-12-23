@@ -7,7 +7,10 @@
 #include "parh/compose/Corpus.h"
 #include "parh/compose/Memo.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
+#include <set>
 
 namespace parh
 {
@@ -290,6 +293,26 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         for ( size_t k = 0; k < m.m_on.size(); ++k )
             m.m_len.push_back( ( k + 1 < m.m_on.size() ? m.m_on[k + 1] : 32 ) - m.m_on[k] );
     };
+    // Whether note @p k of @p m may be @p step at @p bar (23.12.2026). A chord tone on beats 1 and 3, where it is held
+    // for a beat, and at the end; on the other beats and for an eighth or more any tone of the scale that stands no
+    // semitone from the chord (the fourth, the seventh: a melody, not a broken chord); in passing the whole scale. Until
+    // then only the beats were asked, with chord tones alone: the tune was an arpeggio there, and a held note off the
+    // beat ground on the pad (Dream House: 1000 beats in twelve tracks). A note held over the bar line fits both chords.
+    auto fitsAt = [&]( const Motif &m, size_t k, int bar, int step )
+    {
+        const int  on = m.m_on[k], len = m.m_len[k];
+        const bool held = len >= ( c.m_piano ? 1 : 2 ), last = k + 1 == m.m_on.size();
+        // (The piano's sixteenth rings for an eighth.)
+        for ( int at = on / 16; at <= ( held ? on + len - 1 : on ) / 16; ++at )
+        {
+            const int b = clampBar( h, bar + at );
+            const int p = stepPitch( step, base, scaleAt( f, h, b ) ) + h.m_shift[static_cast<size_t>( b )];
+            if ( chordHas( h, b, p ) ) continue;
+            if ( on % 8 == 0 || last || ( held && len >= 4 ) ) return false;
+            if ( ( on % 4 == 0 || held ) && ( chordHas( h, b, p - 1 ) || chordHas( h, b, p + 1 ) ) ) return false;
+        }
+        return true;
+    };
     // The steps under the constraints; @p fixed: a step per note that stays (-1: drawn), @p lift: the range moved up,
     // @p cadence: the last note on the tonic where the chord has it.
     auto drawSteps =
@@ -302,13 +325,12 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             const int      b = clampBar( h, bar + m.m_on[static_cast<size_t>( k )] / 16 );
             const ScaleDef sc = scaleAt( f, h, b );
             const int      shift = h.m_shift[static_cast<size_t>( b )];
-            const bool     strong = m.m_on[static_cast<size_t>( k )] % 4 == 0 || k == n - 1;
             const bool     tonicInChord = chordHas( h, b, f.m_tonicPc + shift );
             for ( int s = 0; s < CorpusAlpha; ++s )
             {
                 bool ok = s >= lo + lift && s <= hi + lift && stepPitch( s, base, sc ) + shift <= ceiling;
                 if ( ok && pent ) ok = degreeOf( s ) != 1 && degreeOf( s ) != 5;
-                if ( ok && strong ) ok = chordHas( h, b, stepPitch( s, base, sc ) + shift );
+                if ( ok ) ok = fitsAt( m, static_cast<size_t>( k ), bar, s );
                 if ( ok && cadence && k == n - 1 && tonicInChord ) ok = degreeOf( s ) == 0;
                 if ( k < static_cast<int>( fixed.size() ) && fixed[static_cast<size_t>( k )] >= 0 )
                     ok = s == fixed[static_cast<size_t>( k )];
@@ -323,25 +345,19 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             const int d = s - prevStep;
             if ( !anthem ) return std::abs( d ) > 7 ? 0.3 : 1.0;
             if ( i == 1 ) return d >= 3 && d <= 7 ? 4.0 : d > 0 ? 1.0 : 0.3;
-            if ( d == 0 && before == prevStep ) return 0.05;   // a third time the same tone: a drone, not a melody
-            if ( std::abs( d ) <= 2 ) return d < 0 ? 1.6 : d == 0 ? 0.25 : 1.0;
+            if ( d == 0 && before == prevStep ) return 0.1;   // a third time the same tone: a drone, not a melody
+            // A tone struck again is what one sings along to: .29 of the corpus's sparse leads' steps, .04 of ours.
+            if ( std::abs( d ) <= 2 ) return d < 0 ? 1.6 : d == 0 ? 1.2 : 1.0;
             return std::abs( d ) <= 4 ? 0.5 : 0.1;
         };
         return sampleConstrained( model, n, allowed, shape, g, m.m_steps );
     };
-    // A motif's notes at @p bar that fit its chords (-1 where a tone on a beat has lost its chord).
+    // A motif's notes at @p bar that fit its chords (-1 where a tone has lost its chord).
     auto fitting = [&]( const Motif &m, int bar )
     {
         std::vector<int> fixed( m.m_steps.size(), -1 );
         for ( size_t k = 0; k < m.m_steps.size(); ++k )
-        {
-            const int  b = clampBar( h, bar + m.m_on[k] / 16 );
-            const bool strong = m.m_on[k] % 4 == 0 || k + 1 == m.m_steps.size();
-            if ( !strong ||
-                 chordHas( h, b,
-                           stepPitch( m.m_steps[k], base, scaleAt( f, h, b ) ) + h.m_shift[static_cast<size_t>( b )] ) )
-                fixed[k] = m.m_steps[k];
-        }
+            if ( fitsAt( m, k, bar, m.m_steps[k] ) ) fixed[k] = m.m_steps[k];
         return fixed;
     };
     // The riff's repetition: every cell sounds the first one's steps, the last two notes of the second and the fourth
@@ -363,17 +379,13 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             const int    q = m.m_on[k] / 8;
             const size_t inCell = k % std::max<size_t>( 1, perCell );
             if ( ( q == 1 || q == 3 ) && inCell + 2 >= perCell ) continue;
-            const int  st = first[static_cast<size_t>( m.m_on[k] % 8 )];
-            const int  b = clampBar( h, bar + m.m_on[k] / 16 );
-            const bool strong = m.m_on[k] % 4 == 0 || k + 1 == m.m_on.size();
-            if ( st >= 0 &&
-                 ( !strong ||
-                   chordHas( h, b, stepPitch( st, base, scaleAt( f, h, b ) ) + h.m_shift[static_cast<size_t>( b )] ) ) )
-                fixed[k] = st;
+            const int st = first[static_cast<size_t>( m.m_on[k] % 8 )];
+            if ( st >= 0 && fitsAt( m, k, bar, st ) ) fixed[k] = st;
         }
         return fixed;
     };
-    auto best = [&]( int bar, int lift, int tries )
+    // @p rhythm: whose rhythm the motif takes (null: its own).
+    auto best = [&]( int bar, int lift, int tries, const Motif *rhythm )
     {
         Motif  out;
         double bestScore = -1e18;
@@ -381,6 +393,11 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         {
             Motif m;
             drawRhythm( m );
+            if ( rhythm )
+            {
+                m.m_on = rhythm->m_on;
+                m.m_len = rhythm->m_len;
+            }
             if ( !drawSteps( r, m, bar, {}, lift, false ) ) continue;
             if ( riff && !drawSteps( r, m, bar, repeatCells( m, bar ), lift, false ) ) continue;
             const double s = motifScore( m, anthem );
@@ -409,15 +426,59 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         if ( barB < 0 && st == LayerStateE::ON && phrasePos( bar ) == 2 ) barB = bar;
     }
     if ( barA < 0 ) return;
-    const Motif a = best( barA, 0, 8 );
+    const Motif a = best( barA, 0, 16, nullptr );
     if ( a.m_steps.empty() ) return;
-    Motif b = barB >= 0 ? best( barB, 2, 4 ) : a;
+    // B answers in A's rhythm most of the time: one rhythm is what carries a phrase (23.12.2026; the corpus has one or
+    // two different bars of rhythm in eight, we had five).
+    const bool sameRhythm = r.uniform() < 0.8f;
+    Motif      b = barB >= 0 ? best( barB, 2, 8, sameRhythm ? &a : nullptr ) : a;
     if ( b.m_steps.empty() ) b = a;
     // The main drop's octave up only where the motifs stay under A6 up there (decided once, for the whole drop).
     int top = 0;
     for ( int s : a.m_steps ) top = std::max( top, stepPitch( s, base, f.m_scale ) );
     for ( int s : b.m_steps ) top = std::max( top, stepPitch( s, base, f.m_scale ) );
     const bool mainUp = top + *std::max_element( h.m_shift.begin(), h.m_shift.end() ) + 12 <= 93;
+
+    // What a version was fitted to -- which motif, the two bars' chords and degrees over the key they stand in -- and
+    // the version (23.12.2026). The hook returns as it was wherever its chords return: until then every occurrence drew
+    // its lost tones and its cadence anew, and of 542 pairs of eight-bar phrases in 40 tracks none was the same.
+    std::map<std::vector<int>, Motif> versions;
+    auto                              chordsOf = [&]( int kind, int bar )
+    {
+        std::vector<int> key = { kind };
+        for ( int at = 0; at < 2; ++at )
+        {
+            const int      b = clampBar( h, bar + at );
+            const int      shift = h.m_shift[static_cast<size_t>( b )];
+            const ScaleDef sc = scaleAt( f, h, b );
+            for ( int i = 0; i < 3; ++i ) key.push_back( ( ( h.pc( b, i ) - shift ) % 12 + 12 ) % 12 );
+            key.insert( key.end(), sc.m_steps, sc.m_steps + 7 );
+        }
+        return key;
+    };
+    // The version of @p from for @p bar: the stored one where it fits under the ceiling, else drawn (and stored).
+    auto versionAt = [&]( const Motif &from, int kind, int bar, const std::vector<int> &fixed, int lift, int ceiling )
+    {
+        const std::vector<int> key = chordsOf( kind, bar );
+        const auto             found = versions.find( key );
+        if ( found != versions.end() )
+        {
+            int highest = 0;
+            for ( size_t k = 0; k < found->second.m_steps.size(); ++k )
+            {
+                const int nb = clampBar( h, bar + found->second.m_on[k] / 16 );
+                highest = std::max( highest, stepPitch( found->second.m_steps[k], base, scaleAt( f, h, nb ) ) +
+                                                 h.m_shift[static_cast<size_t>( nb )] );
+            }
+            if ( highest <= ceiling ) return found->second;
+        }
+        Motif v = from;
+        if ( std::find( fixed.begin(), fixed.end(), -1 ) != fixed.end() &&
+             !drawSteps( rl, v, bar, fixed, lift, kind == 2, ceiling ) )
+            return from;
+        if ( found == versions.end() ) versions[key] = v;
+        return v;
+    };
 
     for ( int bar = 0; bar < plan.m_bars; bar += 2 )
     {
@@ -443,18 +504,12 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             // A'': A's head (its tones that fit here), the rest walking to the cadence.
             std::vector<int> fixed = fitting( a, bar );
             for ( size_t k = a.m_steps.size() / 2; k < fixed.size(); ++k ) fixed[k] = -1;
-            Motif v = a;
-            if ( drawSteps( rl, v, bar, fixed, 0, true, ceiling ) ) m = v;
+            m = versionAt( a, 2, bar, fixed, 0, ceiling );
         }
         else
         {
             // A, A' and B: the tones that fit this bar's chords stay, the others are drawn again.
-            const std::vector<int> fixed = fitting( m, bar );
-            if ( std::find( fixed.begin(), fixed.end(), -1 ) != fixed.end() )
-            {
-                Motif v = m;
-                if ( drawSteps( rl, v, bar, fixed, isB ? 2 : 0, false, ceiling ) ) m = v;
-            }
+            m = versionAt( m, isB ? 1 : 0, bar, fitting( m, bar ), isB ? 2 : 0, ceiling );
         }
         auto pitchOf = [&]( size_t k )
         {
@@ -495,6 +550,112 @@ std::vector<int> topVoice( const Score &sc, size_t from, PartE part, int bars )
             top[static_cast<size_t>( k )] = std::max( top[static_cast<size_t>( k )], n.m_pitch );
     }
     return top;
+}
+
+/**
+ * @brief How well a figure of the pluck's sings (higher is better; the targets from the corpus's sparse leads: .29 of
+ *        the steps repeat the tone, .56 are seconds and thirds, one leap gives it a face).
+ * @param[in] fig  the figure's step indices
+ * @return the score
+ */
+double figureScore( const std::vector<int> &fig )
+{
+    const int n = static_cast<int>( fig.size() );
+    if ( n < 3 ) return -1e9;
+    int           repeats = 0, near = 0, leaps = 0, turns = 0, last = 0;
+    std::set<int> tones( fig.begin(), fig.end() );
+    for ( int k = 1; k < n; ++k )
+    {
+        const int d = fig[static_cast<size_t>( k )] - fig[static_cast<size_t>( k - 1 )];
+        repeats += d == 0;
+        near += d != 0 && std::abs( d ) <= 2;
+        leaps += std::abs( d ) >= 3;
+        if ( d != 0 && last != 0 && ( d > 0 ) != ( last > 0 ) ) ++turns;
+        if ( d != 0 ) last = d;
+    }
+    const double steps = n - 1;
+    const int    range = *tones.rbegin() - *tones.begin();
+    double       s = -2.0 * std::fabs( repeats / steps - 0.28 ) - 1.5 * std::fabs( near / steps - 0.5 );
+    s -= 0.5 * std::abs( leaps - 1 ) + 0.25 * std::max( 0, range - 6 ) + 0.4 * std::max( 0, 3 - range );
+    s -= 0.4 * std::abs( static_cast<int>( tones.size() ) - 4 ) + 0.3 * std::max( 0, turns - 3 );
+    return s;
+}
+
+/**
+ * @brief The pluck as the tune (23.12.2026): a one-bar figure, said, said again, and answered -- its head kept, its
+ *        end home -- over the chord loop. Progressive and Deep have no lead; their pluck was a broken chord, the same
+ *        root, fifth and third in every track. Each bar's tones move to the nearest that fit its chord, by the chord
+ *        alone, so the figure comes back as it was wherever the chord does.
+ * @param[in] c       the melody's context
+ * @param[in] rhythm  the figure's onsets in sixteenths
+ * @param[in] seed    the stream's seed
+ */
+void writePluckTune( const MelodyContext &c, const std::vector<int> &rhythm, uint64_t seed )
+{
+    const Plan     &plan = *c.m_plan;
+    const Harmony  &h = *c.m_harmony;
+    const StepFrame f = frameOf( h );
+    const int       base = atOrAbove( f.m_tonicPc, 60 ), n = static_cast<int>( rhythm.size() );
+    Rng             r;
+    r.seed( mixSeed( seed, 0x54554E45ull ) );   // "TUNE"
+    // A tone's place at a bar: a chord tone on beats 1 and 3, elsewhere nothing a semitone from the chord -- the five
+    // tones that leaves are the ones a figure over a held pad is hummed on.
+    auto fitted = [&]( int step, int on, int bar )
+    {
+        const int      b = clampBar( h, bar );
+        const ScaleDef sc = scaleAt( f, h, b );
+        for ( int d = 0; d <= 4; ++d )
+            for ( int s : { step - d, step + d } )
+            {
+                if ( s < 0 || s >= CorpusAlpha || ( f.m_pent && ( degreeOf( s ) == 1 || degreeOf( s ) == 5 ) ) )
+                    continue;
+                const int  p = stepPitch( s, base, sc ) + h.m_shift[static_cast<size_t>( b )];
+                const bool chord = chordHas( h, b, p );
+                if ( chord || ( on % 8 != 0 && !chordHas( h, b, p + 1 ) && !chordHas( h, b, p - 1 ) ) ) return p;
+            }
+        return stepPitch( step, base, sc ) + h.m_shift[static_cast<size_t>( b )];
+    };
+    std::vector<int> best;
+    double           bestScore = -1e18;
+    for ( int k = 0; k < 64; ++k )
+    {
+        // From the third, the fifth or the tonic, by small steps, tones struck again and a leap.
+        static const int Starts[3] = { 9, 11, 7 };   // step 7 is the tonic
+        std::vector<int> fig = { Starts[r.below( 3 )] };
+        while ( static_cast<int>( fig.size() ) < n )
+        {
+            const float u = r.uniform();
+            const int   sign = r.uniform() < 0.5f ? -1 : 1;
+            const int   d = u < 0.28f ? 0 : u < 0.62f ? 1 : u < 0.82f ? 2 : 3 + r.below( 2 );
+            fig.push_back( std::clamp( fig.back() + sign * d, 5, 14 ) );
+        }
+        const double s = figureScore( fig ) + 0.3 * r.uniform();
+        if ( s > bestScore )
+        {
+            bestScore = s;
+            best = fig;
+        }
+    }
+    // The answer: the figure's head, then down by steps to the tonic (or up to its octave, whichever is nearer).
+    std::vector<int> answer = best;
+    const int        home = best[static_cast<size_t>( n / 2 )] >= 11 ? 14 : 7;
+    for ( int k = n / 2; k < n; ++k )
+    {
+        const int from = best[static_cast<size_t>( n / 2 - 1 )];
+        answer[static_cast<size_t>( k )] =
+            from + static_cast<int>( std::lround( ( home - from ) * ( k - n / 2 + 1.0 ) / ( n - n / 2 ) ) );
+    }
+    for ( int bar = 0; bar < plan.m_bars; ++bar )
+    {
+        if ( plan.at( bar, LayerE::PLUCK ) == LayerStateE::OFF ) continue;
+        const std::vector<int> &fig = bar % 4 == 3 ? answer : best;
+        for ( int k = 0; k < n; ++k )
+        {
+            const int on = rhythm[static_cast<size_t>( k )];
+            c.note( 4.0 * bar + 0.25 * on, 0.22, PartE::PLUCK, fitted( fig[static_cast<size_t>( k )], on, bar ),
+                    k == 0 ? 0.92f : ( on % 4 == 0 ? 0.82f : 0.7f ) );
+        }
+    }
 }
 
 }   // namespace
@@ -555,8 +716,14 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
         if ( answers == 0 )
         {
             // A held answer on beat 3 over the riff: the third or the fifth, high.
+            // It is held into the next bar where that bar's chord has the tone too, else the other one, else it ends
+            // at the bar line (23.12.2026: it rang on over whatever chord came, a semitone off in a quarter of them).
             const int tone = r.uniform() < 0.6f ? 1 : 2;
-            c.note( 4.0 * bar + 2.0, 5.5, PartE::COUNTER, atOrAbove( h.pc( bar, tone ), 79 ), 0.7f );
+            const int next = clampBar( h, bar + 1 );
+            int       pitch = atOrAbove( h.pc( bar, tone ), 79 );
+            if ( !chordHas( h, next, pitch ) && chordHas( h, next, h.pc( bar, 3 - tone ) ) )
+                pitch = atOrAbove( h.pc( bar, 3 - tone ), 79 );
+            c.note( 4.0 * bar + 2.0, chordHas( h, next, pitch ) ? 5.5 : 1.95, PartE::COUNTER, pitch, 0.7f );
         }
     }
 }
@@ -606,6 +773,16 @@ void writePluck( const MelodyContext &c, uint64_t seed )
     };
     const std::vector<int> &rh = Rhythms[static_cast<size_t>( r.below( static_cast<int>( Rhythms.size() ) ) )];
     const int               surpriseAt = static_cast<int>( rh.size() ) - 1 - r.below( 2 );
+    if ( c.m_pluckTune )
+    {
+        const size_t n0 = c.m_score->m_notes.size();
+        for ( uint64_t attempt = 0; attempt < 16; ++attempt )
+        {
+            writePluckTune( c, rh, mixSeed( seed, attempt ) );
+            if ( !memoHitsAnyBar( topVoice( *c.m_score, n0, PartE::PLUCK, plan.m_bars ) ) ) return;
+            c.m_score->m_notes.resize( n0 );   // two bars of a known track: drawn again
+        }
+    }
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         if ( plan.at( bar, LayerE::PLUCK ) == LayerStateE::OFF ) continue;
@@ -693,12 +870,16 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
         for ( int k = 0; k < n; ++k ) seq[ons[static_cast<size_t>( k )]].m_idx = out[static_cast<size_t>( k )];
     };
     drawPitches( {} );
-    for ( int bar = 0; bar < plan.m_bars; ++bar )
+    // One riff for the track (23.12.2026). Until then two notes were drawn again every four bars and stayed so: after
+    // 32 bars nothing of the line was left, and nobody could hum it. Now the riff stands; the third group of four bars
+    // in every sixteen plays a variant of it -- two notes and an accent, drawn from the riff each time --, and from the
+    // main drop on it is the riff's second form, two notes on from the first.
+    using Riff = std::array<Step, 16>;
+    auto vary = [&]( const Riff &from )
     {
-        if ( plan.at( bar, LayerE::ACID ) == LayerStateE::OFF ) continue;
-        if ( bar % 4 == 0 && bar > 0 && ons.size() > 2 )
+        std::copy( from.begin(), from.end(), seq );
+        if ( ons.size() > 2 )
         {
-            // The variation: two notes drawn again, one accent moved.
             std::vector<int> fixed;
             for ( int s : ons ) fixed.push_back( seq[s].m_idx );
             for ( int k = 0; k < 2; ++k )
@@ -707,14 +888,41 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
             Step &s = seq[1 + r.below( 15 )];
             s.m_accent = !s.m_accent;
         }
+        Riff to;
+        std::copy( seq, seq + 16, to.begin() );
+        return to;
+    };
+    Riff riff;
+    std::copy( seq, seq + 16, riff.begin() );
+    const Riff second = vary( riff );
+    Riff       variant = vary( riff );
+    const int  mainBar =
+        plan.m_mainDrop >= 0
+            ? static_cast<int>( std::lround( plan.m_sections[static_cast<size_t>( plan.m_mainDrop )].m_beat / 4.0 ) )
+            : plan.m_bars;
+    for ( int bar = 0; bar < plan.m_bars; ++bar )
+    {
+        const Riff &home = bar >= mainBar ? second : riff;
+        if ( bar % 16 == 8 ) variant = vary( home );
+        if ( plan.at( bar, LayerE::ACID ) == LayerStateE::OFF ) continue;
+        const Riff &now = bar % 16 >= 8 && bar % 16 < 12 ? variant : home;
         // The line moves with the chord's root (Dok. 5: a fourth or a fifth every sixteen bars in Acid).
         const int      root = atOrAbove( h.pc( bar, 0 ), 28 ) + 24;
         const ScaleDef sc = scaleAt( f, h, bar );
         for ( int s = 0; s < 16; ++s )
         {
-            const Step &st = seq[s];
+            const Step &st = now[static_cast<size_t>( s )];
             if ( !st.m_on ) continue;
-            const int pitch = root + stepPitch( st.m_idx, 0, sc );
+            // Moved to another root the riff stays in the key: a degree the key does not have goes to its neighbour.
+            const int tonic = f.m_tonicPc + h.m_shift[static_cast<size_t>( clampBar( h, bar ) )];
+            auto      inKey = [&]( int p )
+            {
+                const int rel = ( ( p - tonic ) % 12 + 12 ) % 12;
+                return chordHas( h, clampBar( h, bar ), p ) ||
+                       std::find( sc.m_steps, sc.m_steps + 7, rel ) != sc.m_steps + 7;
+            };
+            int pitch = root + stepPitch( st.m_idx, 0, sc );
+            if ( !inKey( pitch ) ) pitch += inKey( pitch - 1 ) ? -1 : 1;
             c.note( 4.0 * bar + 0.25 * s, st.m_slide ? 0.3 : 0.18, PartE::ACID, pitch, st.m_accent ? 1.0f : 0.75f, 0,
                     st.m_accent, st.m_slide );
         }

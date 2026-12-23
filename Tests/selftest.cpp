@@ -52,6 +52,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <map>
 #include <set>
 #include <string>
 #include <tuple>
@@ -955,6 +956,84 @@ void testComposer()
         kinds[0] > 0 && kinds[1] > 0 && kinds[2] > 0 && kinds[3] > 0, "the four vacuums before a drop",
         fmt( "a beat %d, two beats %d, the bar %d, the kick alone on 4 %d", kinds[0], kinds[1], kinds[2], kinds[3] ) );
     check( loud == 0, "nothing sounds in a vacuum but the kick it keeps", fmt( "%d notes", loud ) );
+    // The filter runs (23.12.2026). The 303's rise plays to its end: until then a step every eight bars cut it short. No
+    // voice of the lead, the pluck and the arp stands still while it plays, and Deep's pad opens in its breakdown. And
+    // the acid line is a riff: over one root most of its bars are one bar.
+    {
+        int   steps = 0, still = 0, voices = 0, shut = 0, breakdowns = 0;
+        long  acidBars = 0, riffBars = 0;
+        float widest = 0.0f;
+        for ( int st = 0; st < 5; ++st )
+            for ( uint64_t seed = 1; seed <= 6; ++seed )
+            {
+                const StyleProfile &prof = styleProfile( static_cast<StyleE>( st ) );
+                TrackRequest        req;
+                req.m_profile = &prof;
+                TrackInfo   info;
+                const Score s = composeTrack( *p, seed, req, nullptr, std::string(), &info );
+                const int   acid = p->id( ModuleE::ACID, 0, synth::CUTOFF );
+                for ( const Gesture &g : s.m_gestures )
+                    steps += g.m_param == acid && g.m_beat > 0.0 && g.m_length <= 0.0;
+                const std::pair<PartE, PolyInstanceE> lines[3] = { { PartE::LEAD, PolyInstanceE::LEAD },
+                                                                   { PartE::PLUCK, PolyInstanceE::PLUCK },
+                                                                   { PartE::ARP, PolyInstanceE::ARP } };
+                for ( const auto &[part, inst] : lines )
+                {
+                    std::set<int> bars;
+                    for ( const NoteEvent &n : s.m_notes )
+                        if ( n.m_part == part ) bars.insert( static_cast<int>( n.m_beat / 4.0 ) );
+                    if ( bars.size() < 32 ) continue;
+                    ++voices;
+                    const int cut = p->id( ModuleE::POLY, static_cast<int>( inst ), poly::CUTOFF );
+                    float     lo = 1.0f, hi = -1.0f, last = 9.0f;
+                    int       alike = 0, longest = 0;
+                    for ( int bar : bars )
+                    {
+                        const float v = s.gestureOffset( cut, 4.0 * bar + 2.0 );
+                        alike = std::fabs( v - last ) < 0.002f ? alike + 1 : 0;
+                        longest = std::max( longest, alike );
+                        last = v;
+                        lo = std::min( lo, v );
+                        hi = std::max( hi, v );
+                    }
+                    still += longest > 8 || hi - lo < 0.1f;
+                    widest = std::max( widest, hi - lo );
+                }
+                if ( static_cast<StyleE>( st ) == StyleE::DEEP && info.m_breakdownBar >= 0 )
+                    for ( const auto &[from, to] : info.m_breakdowns )
+                    {
+                        if ( from != info.m_breakdownBar || to - from < 8 ) continue;
+                        const int cut = p->id( ModuleE::POLY, static_cast<int>( PolyInstanceE::PAD ), poly::CUTOFF );
+                        ++breakdowns;
+                        shut +=
+                            s.gestureOffset( cut, 4.0 * to - 0.5 ) - s.gestureOffset( cut, 4.0 * from + 0.5 ) < 0.08f;
+                    }
+                std::map<int, std::vector<std::pair<int, int>>> bars;
+                for ( const NoteEvent &n : s.m_notes )
+                    if ( n.m_part == PartE::ACID )
+                        bars[static_cast<int>( n.m_beat / 4.0 )].push_back(
+                            { static_cast<int>( std::lround( n.m_beat * 4.0 ) ) % 16, n.m_pitch } );
+                std::map<std::vector<std::pair<int, int>>, int> forms;
+                for ( auto &[bar, line] : bars )
+                {
+                    const int root = line.front().second;
+                    for ( auto &n : line ) n.second -= root;
+                    ++forms[line];
+                }
+                std::vector<int> counts;
+                for ( const auto &k : forms ) counts.push_back( k.second );
+                std::sort( counts.rbegin(), counts.rend() );
+                acidBars += static_cast<long>( bars.size() );
+                for ( size_t k = 0; k < std::min<size_t>( 2, counts.size() ); ++k ) riffBars += counts[k];
+            }
+        check( steps == 0, "nothing cuts the 303's cutoff curve short", fmt( "%d steps", steps ) );
+        check( voices > 20 && still == 0, "the lead's, the pluck's and the arp's filters move while they play",
+               fmt( "%d of %d stand, the widest run %.2f of the knob", still, voices, widest ) );
+        check( breakdowns > 0 && shut == 0, "Deep's pad opens in the breakdown",
+               fmt( "%d of %d stay shut", shut, breakdowns ) );
+        check( acidBars > 100 && riffBars * 10 >= acidBars * 6, "the acid line is a riff, not a wander",
+               fmt( "%ld of %ld bars are the riff's two forms", riffBars, acidBars ) );
+    }
 }
 
 /**
@@ -1112,6 +1191,7 @@ void testMelody()
 {
     section( "the lead: rules, register, memorisation" );
     int notes = 0, offChord = 0, offScale = 0, register_ = 0, hits = 0, empty = 0, pluckOff = 0;
+    int rubs = 0, phrases = 0, returned = 0;   // 23.12.2026: held notes a semitone off the chord; the hook coming back
     for ( StyleE st : { StyleE::UPLIFTING, StyleE::DREAM_HOUSE } )
     {
         const StyleProfile &prof = styleProfile( st );
@@ -1155,7 +1235,13 @@ void testMelody()
                 const int  bar = std::min( static_cast<int>( e.m_beat / 4.0 ), plan.m_bars - 1 );
                 const int  pc = e.m_pitch % 12;
                 const bool chord = pc == h.pc( bar, 0 ) || pc == h.pc( bar, 1 ) || pc == h.pc( bar, 2 );
-                if ( std::fabs( e.m_beat - std::round( e.m_beat ) ) < 1e-9 && !chord ) ++offChord;
+                const bool onBeat = std::fabs( e.m_beat - std::round( e.m_beat ) ) < 1e-9;
+                if ( onBeat && std::llround( e.m_beat ) % 2 == 0 && !chord ) ++offChord;
+                auto inChord = [&]( int p )
+                { return p % 12 == h.pc( bar, 0 ) || p % 12 == h.pc( bar, 1 ) || p % 12 == h.pc( bar, 2 ); };
+                if ( ( onBeat || e.m_length >= 0.45 ) && !chord &&
+                     ( inChord( e.m_pitch + 1 ) || inChord( e.m_pitch + 11 ) ) )
+                    ++rubs;
                 const int rel = ( ( pc - key - h.m_shift[static_cast<size_t>( bar )] ) % 12 + 12 ) % 12;
                 bool      ok = chord || inScale( scale, rel );
                 if ( scale == static_cast<int>( ScaleE::HARMONIC_MINOR ) ||
@@ -1169,10 +1255,44 @@ void testMelody()
             notes += n;
             if ( n == 0 ) ++empty;
             if ( memoHitsAnyBar( top ) ) ++hits;
+            // The hook returns: eight bars of a drop and the eight before them, over the same chords, note for note
+            // (an octave aside: the main drop's second half is up).
+            for ( const Section &s : plan.m_sections )
+            {
+                if ( s.m_kind != SectionKindE::DROP ) continue;
+                const int first = static_cast<int>( s.m_beat / 4.0 ), bars = static_cast<int>( s.m_length / 4.0 );
+                for ( int bar = first + 8; bar + 8 <= first + bars; bar += 8 )
+                {
+                    bool                             same = true;
+                    std::vector<std::pair<int, int>> line[2];
+                    for ( int k = 0; k < 8; ++k )
+                    {
+                        for ( int i = 0; i < 3; ++i ) same = same && h.pc( bar + k, i ) == h.pc( bar - 8 + k, i );
+                        for ( int at : { bar + k, bar - 8 + k } )
+                            same = same && plan.at( at, LayerE::LEAD ) == LayerStateE::ON;
+                    }
+                    if ( !same ) continue;
+                    for ( const NoteEvent &e : sc.m_notes )
+                        if ( e.m_part == PartE::LEAD || e.m_part == PartE::PIANO )
+                            for ( int w = 0; w < 2; ++w )
+                            {
+                                const double at = e.m_beat - 4.0 * ( bar - 8 * w );
+                                if ( at >= 0.0 && at < 32.0 )
+                                    line[w].push_back(
+                                        { static_cast<int>( std::lround( at * 4.0 ) ), e.m_pitch % 12 } );
+                            }
+                    ++phrases;
+                    returned += line[0] == line[1];
+                }
+            }
         }
     }
     check( empty == 0, "every track has its lead", fmt( "%d notes in 12 tracks", notes ) );
-    check( offChord == 0, "every note on a beat is a tone of its chord", fmt( "%d not", offChord ) );
+    check( offChord == 0, "every note on beats 1 and 3 is a tone of its chord", fmt( "%d not", offChord ) );
+    check( rubs == 0, "no note on a beat or held for an eighth stands a semitone from its chord",
+           fmt( "%d do", rubs ) );
+    check( phrases >= 10 && returned * 4 >= phrases * 3, "the hook returns as it was over the same chords",
+           fmt( "%d of %d phrases", returned, phrases ) );
     check( offScale == 0, "every note is a tone of the scale or the chord", fmt( "%d not", offScale ) );
     check( pluckOff == 0, "and every note of the pluck, its surprises too", fmt( "%d not", pluckOff ) );
     check( register_ == 0, "the register between E3 and C7", fmt( "%d outside", register_ ) );
@@ -1721,6 +1841,101 @@ void testOrchestraBlocks()
     }
     check( diffB == 0 && diffC == 0, "37 and 1 equal 512, bit for bit",
            fmt( "%zu and %zu samples differ", diffB, diffC ) );
+}
+
+/**
+ * The polyphonic voice keeps the note it is given (23.12.2026, after Phosphene's harmony audit): two oscillators in
+ * unison, a few cents apart, are centred on it at any mix, and an FM pair's partials are the note's own harmonics
+ * whatever fm_ratio says -- at a half they lay a major third and a ninth over every tone, in a minor key.
+ */
+void testVoiceTuning()
+{
+    section( "the voice in tune" );
+    const DenormalGuard guard;
+    auto                p = std::make_unique<ParamStore>();
+    constexpr size_t    N = 1u << 15;
+    constexpr double    Sr = 48000.0;
+    const int           pitch = 81;
+    auto                spectrum = [&]( const std::vector<std::pair<int, float>> &set )
+    {
+        std::vector<float> v( static_cast<size_t>( poly::COUNT ) );
+        for ( int k = 0; k < poly::COUNT; ++k ) v[static_cast<size_t>( k )] = p->get( p->id( ModuleE::POLY, 0, k ) );
+        for ( const auto &[k, x] : std::vector<std::pair<int, float>>{ { poly::CUTOFF, 18000.0f },
+                                                                       { poly::ENV_AMOUNT, 0.0f },
+                                                                       { poly::RESONANCE, 0.0f },
+                                                                       { poly::DRIFT, 0.0f },
+                                                                       { poly::GLIDE, 0.0f },
+                                                                       { poly::LFO_PITCH, 0.0f },
+                                                                       { poly::LFO_CUTOFF, 0.0f },
+                                                                       { poly::LFO_AMP, 0.0f },
+                                                                       { poly::GATE, 0.0f },
+                                                                       { poly::AMP_SUSTAIN, 1.0f },
+                                                                       { poly::FM_DECAY, 8000.0f },
+                                                                       { poly::OSC2, 0.0f } } )
+            v[static_cast<size_t>( k )] = x;
+        for ( const auto &[k, x] : set ) v[static_cast<size_t>( k )] = x;
+        auto e = std::make_unique<Poly>();
+        e->prepare( Sr );
+        e->update( v.data(), 136.0 );
+        // Many notes: the unison's oscillators start at random phases, and one note's shares of the power are luck.
+        constexpr size_t    Skip = 4800;
+        std::vector<double> sum( N / 2 + 1, 0.0 );
+        for ( int n = 0; n < 48; ++n )
+        {
+            e->noteOn( pitch, 0.8f, 2.0, static_cast<int>( N + Skip ), 0.0 );
+            std::vector<float> L( N + 4 * Skip ), Rr( N + 4 * Skip );
+            for ( size_t at = 0; at < L.size(); at += 64 )
+                e->process( L.data() + at, Rr.data() + at, static_cast<int>( std::min<size_t>( 64, L.size() - at ) ) );
+            // (The channels' powers, not their sum: a mono sum plays the slots at the sides 3 dB softer.)
+            for ( const std::vector<float> *ch : { &L, &Rr } )
+            {
+                const std::vector<double> pw = powerSpectrum( ch->data() + Skip, N );
+                for ( size_t k = 0; k < pw.size(); ++k ) sum[k] += pw[k];
+            }
+        }
+        return sum;
+    };
+    const double f0 = midiToHz( pitch );
+    auto         centre = [&]( float mix, float cents )
+    {
+        const std::vector<double> pw = spectrum( { { poly::OSC, 1.0f },
+                                                   { poly::DETUNE, 0.25f },
+                                                   { poly::OSC2, 2.0f },
+                                                   { poly::OSC2_INTERVAL, 3.0f },
+                                                   { poly::OSC2_MIX, mix },
+                                                   { poly::OSC2_DETUNE, cents } } );
+        double                    sum = 0.0, moment = 0.0;
+        for ( size_t k = 1; k < pw.size(); ++k )
+        {
+            const double c = 1200.0 * std::log2( static_cast<double>( k ) * Sr / static_cast<double>( N ) / f0 );
+            if ( std::fabs( c ) > 60.0 ) continue;
+            sum += pw[k];
+            moment += pw[k] * c;
+        }
+        return sum > 0.0 ? moment / sum : 1e9;
+    };
+    const double half = centre( 0.5f, 20.0f ), quarter = centre( 0.25f, 20.0f ), down = centre( 0.4f, -30.0f );
+    check(
+        std::fabs( half ) < 2.5 && std::fabs( quarter ) < 2.5 && std::fabs( down ) < 2.5,
+        "two oscillators in unison are centred on the note at any mix",
+        fmt( "%+.2f and %+.2f cents at a mix of 0.5 and 0.25 with +20, %+.2f at 0.4 with -30", half, quarter, down ) );
+    double worst = 0.0;
+    for ( float ratio : { 0.8f, 1.5f, 2.5f, 3.5f, 4.4f } )
+    {
+        const std::vector<double> pw = spectrum(
+            { { poly::OSC, 2.0f }, { poly::FM_RATIO, ratio }, { poly::FM_INDEX, 3.0f }, { poly::DETUNE, 0.0f } } );
+        double own = 0.0, all = 0.0;
+        for ( size_t k = 1; k < pw.size(); ++k )
+        {
+            const double h = static_cast<double>( k ) * Sr / static_cast<double>( N ) / f0;
+            if ( h > 12.5 ) break;
+            all += pw[k];
+            if ( std::fabs( h - std::round( h ) ) < 0.06 && h > 0.5 ) own += pw[k];
+        }
+        worst = std::max( worst, all > 0.0 ? 1.0 - own / all : 1.0 );
+    }
+    check( worst < 0.01, "an FM voice sounds the note's own harmonics whatever its ratio knob says",
+           fmt( "%.2f %% of the power beside them at most", 100.0 * worst ) );
 }
 
 /**
@@ -3186,6 +3401,7 @@ const TestSection Sections[] = {
     { "testPianoBlocks", testPianoBlocks },
     { "testOrchestra", testOrchestra },
     { "testOrchestraBlocks", testOrchestraBlocks },
+    { "testVoiceTuning", testVoiceTuning },
     { "testModulation", testModulation },
     { "testPresetBank", testPresetBank },
     { "testQuestSounds", testQuestSounds },

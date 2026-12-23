@@ -2,6 +2,17 @@
 
 ## 1.4.0 (16.10.2026, not released)
 
+**In tune, and melodies that come back** (23.12.2026). The lead and the piano keep clear of the pad: a stressed or held
+note is a tone of the chord or at least a whole tone from it, so Dream House, where two voices ground on each other for
+6.7 per cent of a track, is at 0.3. The hook returns as it was, its answer in the same rhythm; Progressive and Deep have a
+pluck tune of their own, and the 303 plays a riff that stands. The presets were a cause as well: FM voices sounded a
+third and a ninth over every note, and two oscillators in unison stood up to 16 cents beside it. Both are corrected.
+
+**Filters that move** (23.12.2026). Pluck, lead and arp open over a whole breakdown and buildup into the drop, sway while
+they are open, dive at the end of a phrase and snap back on the one; now and then a buildup wobbles faster and faster.
+The 303's long cutoff rides, cut short every eight bars until now, play to their end. The main drop colours its voices
+differently from the first, and the tracks of a style share fewer sounds.
+
 **A better piano.** Its hammers are now Stulov's measured set (stiffness, exponent, hysteresis and mass key by key,
 the felt's hysteresis integrated exactly), and each instrument is voiced against several of Pianoteq's at once: the
 grand against eight concert grands (closer to every one of them), the upright against three uprights, Soft against

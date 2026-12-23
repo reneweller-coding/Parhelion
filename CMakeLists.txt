@@ -61,6 +61,8 @@ if(PARH_BUILD_TOOLS)
     family_soundcheck(parh_render)   # the sound regression check (Tools/soundcheck.py, 02.10.2026)
     add_subdirectory(Tools/pianoprobe)
     add_subdirectory(Tools/orchprobe)
+    # Every preset against the pitch of its note (Tools/tuning_audit.py).
+    add_subdirectory(Tools/tunebench)
     add_subdirectory(Tests)
 endif()
 
