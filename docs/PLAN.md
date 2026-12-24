@@ -63,11 +63,15 @@ Maßstab ist nicht null, sondern wie weit ein echter Flügel von den anderen lie
   angepasst, weil sie den Fehler im Mittel ausgeglichen hatten: *Grand* 3,9 → 3,5 dB, *Upright* 4,9 → 4,8, *Soft* 3,4 → 3,2;
   Helligkeit und Lautheit stimmen über vier Anschlagstärken in fast allen Lagen auf 1 bis 2 dB (Ausnahmen bis 7 dB: C7, und
   C6 im Fortissimo).
+- **Zu glatt** (`m_scatter`): Das Gesetz ließ alle Tasten gleich verklingen, nach 1,5 s auf 0,6 bis 0,9 dB ab C4; bei drei Flügeln
+  liegt eine Taste dort 1,1 bis 3,8 dB neben ihren Nachbarn, jetzt auch bei uns (1,3 bis 2,4). Zu den Extremen von vorher (1 bis 50 dB/s) führt das nicht zurück: Jeder Teilton jeder Taste
+  hat eine kleine, feste Abweichung in der Geschwindigkeit seines Nachklangs (Standardabweichung 0,35 des Logarithmus, der Anfang
+  ein Drittel davon). Im Pegel des Nachklangs statt in der Geschwindigkeit verschob dieselbe Streuung auch den Anfang des Tons.
 - **Offen**: C7 bei leisem Anschlag 4 bis 7 dB zu dunkel; das Pedal klingt im Diskant etwas schwächer
   nach als bei Steinway und Bechstein (2 bis 3 dB).
 - **Prüfsteine**: `testPiano` spielt jetzt die Intonation des Grand (vorher den Entwurf ohne sie) und prüft neu, dass die
-  Grundtöne der Mittellage gleich fallen, keiner anschwillt, jede Taste jedes Instruments so laut ist wie ihre Nachbarn und der Diskant mit dem
-  Anschlag heller wird.
+  Grundtöne der Mittellage gleich fallen, keiner anschwillt, jede Taste jedes Instruments so laut ist wie ihre Nachbarn der Diskant mit dem
+  Anschlag heller wird und keine zwei Tasten gleich verklingen.
 
 Die Lautheit der 1024 Klavier-Presets ist mit dem neuen Entwurf neu gemessen (`PresetTrims.inl`, `PARH_BANK_ONLY=11`).
 

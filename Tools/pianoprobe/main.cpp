@@ -504,6 +504,8 @@ int main( int argc, char **argv )
             readNumbers( argv[++i], tune.m_colour.data(), tune.m_colour.size() );
         else if ( !std::strcmp( argv[i], "--touch-treble" ) && i + 1 < argc )
             tune.m_touchTreble = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--scatter" ) && i + 1 < argc )
+            tune.m_scatter = static_cast<float>( std::atof( argv[++i] ) );
         else if ( !std::strcmp( argv[i], "--key" ) && i + 1 < argc )
             readNumbers( argv[++i], tune.m_key.data(), tune.m_key.size() );
     }

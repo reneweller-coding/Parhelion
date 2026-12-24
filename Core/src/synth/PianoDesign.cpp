@@ -1301,7 +1301,16 @@ void designKey( PianoDesign &d, const Instrument &ins, int k, Rng &r )
                 const std::array<float, 11> &l = d.m_spec.m_law;
                 const double                 oct = ( key.m_midi - 60 ) / 12.0, khz = fk / 1000.0;
                 sigmaInt = std::exp( l[0] + l[1] * oct ) + std::exp( l[2] ) * std::pow( khz, l[3] );
-                const double prompt = std::exp( l[4] + l[5] * oct ) + std::exp( l[6] ) * std::pow( khz, l[7] );
+                Rng own;   // this partial's own draw, the same at every sample rate
+                own.seed( mixSeed(
+                    0x53434154ull,
+                    static_cast<uint64_t>( ( d.m_spec.m_instrument * 128 + key.m_midi ) * 256 + kk ) ) );   // "SCAT"
+                const double scatter = d.m_spec.m_scatter * std::min( 1.0, std::sqrt( 3.0 / kk ) );
+                const double after = std::exp( std::clamp( scatter * own.gaussian(), -0.9, 0.9 ) ),
+                             early = std::exp( std::clamp( 0.3 * scatter * own.gaussian(), -0.3, 0.3 ) );
+                const double prompt =
+                    ( std::exp( l[4] + l[5] * oct ) + std::exp( l[6] ) * std::pow( khz, l[7] ) ) * early;
+                sigmaInt *= after;
                 const cd     here = admittanceAt( d.m_board, shape, fk );
                 const double mean =
                     octaveMean( fk, [&]( double hz ) { return admittanceAt( d.m_board, shape, hz ).real(); } );
@@ -1524,46 +1533,46 @@ constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> SoftVoice = {
 };
 /// Every key's own level (PianoSpec::m_key), dB, a row an octave from A0; written by Tools/pianoref/evenkeys.py. The grand's.
 constexpr std::array<float, PianoKeys> GrandKeys = {
-     -2.3f,  -0.9f,   1.1f,   2.9f,   2.5f,   0.7f,  -0.3f,  -1.7f,  -4.3f,  -3.6f,  -3.1f,  -2.7f,
-     -2.2f,  -1.5f,  -1.0f,  -0.2f,  -0.3f,  -0.9f,  -0.7f,  -0.5f,   0.1f,   0.2f,   0.4f,  -0.3f,
-     -3.1f,  -1.3f,   0.1f,   1.1f,  -0.3f,  -2.2f,  -4.0f,  -1.4f,   0.6f,   0.9f,  -0.3f,  -3.0f,
-     -3.0f,  -2.1f,  -0.3f,   0.2f,  -0.2f,  -0.9f,  -1.7f,  -0.1f,   0.4f,  -0.4f,  -0.4f,  -2.6f,
-     -1.1f,  -0.4f,   0.7f,  -0.3f,  -0.5f,   0.0f,   1.5f,   5.0f,   4.2f,   2.3f,  -0.5f,  -1.2f,
-      2.7f,   0.8f,   3.9f,   2.5f,   2.5f,   7.0f,  10.6f,   8.9f,   4.7f,   2.4f,   1.5f,   3.6f,
-      9.8f,   8.5f,   5.3f,  -0.2f,  -0.4f,   0.2f,   3.7f,   5.0f,   0.8f,  -2.4f,  -1.5f,  -0.7f,
-     -1.3f,  -4.0f,  -3.7f,  -4.8f,
+     -2.3f,  -0.9f,   1.1f,   2.8f,   2.4f,   0.7f,  -0.3f,  -1.7f,  -4.3f,  -3.6f,  -3.1f,  -2.8f,
+     -2.2f,  -1.4f,  -1.0f,  -0.1f,  -0.2f,  -0.9f,  -0.7f,  -0.6f,   0.1f,   0.3f,   0.4f,  -0.2f,
+     -3.1f,  -1.4f,   0.1f,   1.1f,  -0.3f,  -2.1f,  -3.9f,  -1.5f,   0.6f,   0.9f,  -0.2f,  -3.0f,
+     -3.0f,  -2.2f,  -0.5f,   0.2f,  -0.3f,  -1.0f,  -1.5f,  -0.1f,   0.5f,  -0.5f,  -0.7f,  -2.3f,
+     -0.9f,  -0.5f,   0.8f,  -0.8f,  -1.0f,   0.1f,   1.6f,   4.9f,   4.5f,   2.1f,  -0.9f,  -1.1f,
+      3.1f,   1.4f,   4.0f,   2.5f,   2.5f,   7.0f,  10.5f,   9.1f,   5.2f,   2.0f,   1.6f,   3.6f,
+     10.0f,   8.5f,   5.5f,   0.3f,  -0.1f,  -0.0f,   3.9f,   4.5f,   0.5f,  -2.3f,  -2.1f,  -0.9f,
+     -0.8f,  -3.6f,  -3.8f,  -4.8f,
 };
 /// The baby grand's.
 constexpr std::array<float, PianoKeys> BabyKeys = {
-     -1.2f,  -1.8f,  -1.8f,  -1.7f,  -1.9f,  -1.5f,  -1.8f,  -1.7f,  -2.8f,  -1.5f,  -0.3f,  -0.2f,
-     -0.1f,  -0.1f,  -0.8f,  -1.2f,  -2.1f,  -1.6f,  -2.0f,  -2.3f,  -2.0f,  -2.3f,  -2.5f,  -3.4f,
-     -3.9f,  -6.1f,  -4.7f,  -3.5f,  -4.2f,  -4.1f,  -4.3f,  -1.0f,  -0.3f,  -0.5f,  -0.5f,  -1.9f,
-     -1.9f,  -1.0f,  -1.3f,  -1.3f,  -2.1f,  -2.2f,  -2.8f,   0.2f,   1.4f,   1.3f,   0.5f,  -2.2f,
-      0.5f,   0.2f,   1.8f,   1.0f,   0.6f,   0.8f,   2.3f,   5.7f,   5.1f,   3.2f,  -1.2f,  -3.2f,
-      3.7f,   2.2f,   6.0f,   3.0f,   2.0f,   4.9f,   3.6f,   4.3f,   4.1f,   0.3f,  -0.8f,   0.1f,
-      6.8f,   6.2f,   3.3f,  -0.3f,  -3.5f,  -1.2f,   3.2f,   3.8f,  -1.1f,  -4.3f,  -2.5f,  -0.7f,
-     -0.6f,  -2.3f,  -4.2f,  -5.3f,
+     -1.2f,  -1.8f,  -1.9f,  -1.8f,  -2.0f,  -1.4f,  -1.8f,  -1.8f,  -2.8f,  -1.6f,  -0.3f,  -0.2f,
+      0.0f,  -0.1f,  -0.8f,  -1.2f,  -2.1f,  -1.6f,  -2.2f,  -2.3f,  -2.0f,  -2.4f,  -2.5f,  -3.5f,
+     -4.0f,  -6.0f,  -4.8f,  -3.4f,  -4.0f,  -4.1f,  -4.2f,  -1.2f,  -0.3f,  -0.3f,  -0.6f,  -1.9f,
+     -1.9f,  -1.0f,  -1.2f,  -1.3f,  -2.4f,  -2.2f,  -2.8f,   0.4f,   1.4f,   1.5f,   0.3f,  -2.2f,
+      0.3f,   0.1f,   1.4f,   1.1f,   0.8f,   0.6f,   2.1f,   5.7f,   4.6f,   3.6f,  -1.3f,  -2.9f,
+      4.2f,   2.0f,   6.0f,   3.2f,   2.0f,   5.0f,   3.5f,   4.4f,   4.0f,   0.3f,  -0.6f,   0.7f,
+      6.7f,   6.1f,   3.2f,   0.3f,  -3.9f,  -0.9f,   2.7f,   3.8f,  -0.7f,  -5.0f,  -2.7f,  -1.0f,
+     -0.2f,  -2.5f,  -4.1f,  -5.4f,
 };
 /// The upright's.
 constexpr std::array<float, PianoKeys> UprightKeys = {
-     -0.5f,   0.1f,   0.3f,   1.1f,   1.3f,   1.1f,   1.8f,   1.8f,   0.1f,   0.7f,   1.4f,   2.0f,
-      1.8f,   2.5f,   1.8f,   1.1f,   1.6f,   1.8f,   1.5f,   1.0f,   1.8f,   1.1f,   1.3f,  -0.4f,
-      0.2f,   1.1f,   0.3f,   0.6f,   0.2f,  -0.6f,  -1.4f,  -0.8f,   0.6f,  -0.3f,  -0.1f,  -1.3f,
-     -1.0f,  -0.4f,  -0.9f,  -0.5f,  -0.4f,  -1.3f,  -1.7f,   0.3f,   2.4f,   2.0f,   1.2f,  -0.0f,
-      0.3f,  -0.5f,  -0.1f,  -0.5f,   0.4f,   0.6f,   1.4f,   3.0f,   2.3f,   0.3f,  -0.5f,  -2.9f,
-      0.0f,  -0.5f,   0.8f,  -0.6f,   0.3f,   2.6f,   1.4f,   1.7f,   0.5f,  -2.0f,  -3.9f,  -3.3f,
-     -0.8f,  -2.7f,  -2.9f,  -5.6f,  -5.8f,  -3.8f,  -0.2f,   0.5f,  -4.6f,  -7.5f,  -5.2f,  -2.2f,
-      2.0f,  -3.7f,  -6.8f,  -9.4f,
+     -0.6f,  -0.0f,   0.2f,   1.0f,   1.2f,   1.0f,   1.8f,   1.7f,   0.1f,   0.7f,   1.3f,   2.0f,
+      1.6f,   2.5f,   1.7f,   1.1f,   1.5f,   1.7f,   1.4f,   0.9f,   1.7f,   1.0f,   1.2f,  -0.5f,
+      0.1f,   1.0f,   0.2f,   0.6f,   0.3f,  -0.6f,  -1.6f,  -0.9f,   0.5f,  -0.1f,  -0.0f,  -1.6f,
+     -0.9f,  -0.8f,  -1.1f,  -0.7f,  -0.7f,  -1.4f,  -1.5f,   0.4f,   2.3f,   2.0f,   1.2f,  -0.1f,
+      0.3f,  -0.9f,   0.5f,  -0.2f,   1.0f,   0.7f,   1.2f,   2.8f,   2.1f,   0.1f,  -0.6f,  -2.5f,
+     -0.2f,   0.2f,   0.4f,  -0.1f,  -0.5f,   2.3f,   1.2f,   1.8f,   0.6f,  -1.5f,  -3.6f,  -3.3f,
+     -0.6f,  -2.6f,  -3.2f,  -5.8f,  -5.5f,  -3.9f,  -0.4f,   0.2f,  -4.7f,  -8.0f,  -5.2f,  -2.1f,
+      1.6f,  -4.3f,  -7.0f,  -9.6f,
 };
 /// The felt piano's.
 constexpr std::array<float, PianoKeys> SoftKeys = {
-      2.3f,   2.8f,   2.8f,   2.9f,   3.2f,   2.7f,   2.2f,   1.0f,   0.4f,   0.9f,   1.3f,   1.5f,
-      1.8f,   3.0f,   1.7f,   2.0f,   2.0f,   2.1f,   2.4f,   1.8f,   2.7f,   2.6f,   2.7f,   3.0f,
-     -0.8f,   0.1f,  -0.2f,   0.7f,  -0.6f,  -1.1f,  -1.9f,  -2.2f,   0.7f,  -0.4f,   0.2f,   0.1f,
-      1.0f,   2.8f,   1.6f,   0.9f,  -0.6f,  -1.1f,  -1.6f,  -0.8f,  -0.5f,  -1.0f,  -2.0f,  -3.5f,
-     -2.8f,  -1.7f,  -0.2f,   0.1f,   1.0f,   0.6f,   0.8f,   2.9f,   3.3f,   1.6f,   0.4f,  -1.8f,
-      2.9f,  -0.4f,   2.0f,   0.5f,   0.8f,   1.0f,  -1.4f,  -0.7f,  -2.6f,  -4.6f,  -6.0f,  -5.8f,
-     -4.7f,  -6.9f,  -7.2f, -11.4f, -11.6f, -10.3f,  -7.4f,  -8.4f, -11.8f, -12.0f, -12.0f, -12.0f,
+      2.2f,   2.7f,   2.7f,   2.9f,   3.1f,   2.8f,   2.1f,   0.9f,   0.4f,   0.8f,   1.3f,   1.4f,
+      1.8f,   3.0f,   1.6f,   1.9f,   1.8f,   2.2f,   2.3f,   1.6f,   2.5f,   2.5f,   2.7f,   2.7f,
+     -0.6f,   0.3f,  -0.2f,   0.8f,  -0.7f,  -1.3f,  -1.9f,  -2.2f,   0.4f,  -0.7f,   0.3f,   0.1f,
+      1.4f,   2.8f,   1.7f,   0.7f,  -0.8f,  -1.4f,  -1.8f,  -0.4f,  -0.5f,  -0.9f,  -2.2f,  -3.5f,
+     -3.3f,  -1.9f,  -0.3f,   0.1f,   1.4f,   0.7f,   0.8f,   3.1f,   4.1f,   1.6f,   0.3f,  -2.1f,
+      2.8f,  -0.4f,   2.2f,   0.8f,   0.6f,   0.8f,  -1.6f,  -0.6f,  -2.3f,  -4.5f,  -6.3f,  -5.5f,
+     -4.8f,  -6.8f,  -7.4f, -11.9f, -11.9f, -10.3f,  -7.2f,  -8.4f, -11.4f, -12.0f, -12.0f, -12.0f,
     -12.0f, -12.0f, -12.0f, -12.0f,
 };
 /// The felt piano's voicing on the grand's strings and board (feltedGrandSpec), as SoftVoice.
@@ -1583,14 +1592,14 @@ constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> FeltedVoice = {
 };
 /// ... and its keys' own levels.
 constexpr std::array<float, PianoKeys> FeltedKeys = {
-     -0.8f,   0.7f,   2.2f,   3.3f,   2.8f,   0.9f,   0.2f,  -0.7f,  -2.2f,  -1.6f,  -2.0f,  -1.9f,
-     -1.6f,  -1.2f,  -0.7f,  -0.3f,   0.1f,  -1.4f,  -0.7f,  -0.2f,   0.9f,   1.3f,   1.1f,   1.2f,
-     -2.4f,  -0.8f,   0.3f,   0.9f,   1.1f,  -1.3f,  -1.3f,  -0.3f,   1.0f,   1.2f,   0.6f,  -1.5f,
-     -2.7f,  -1.7f,  -1.4f,  -0.3f,  -0.2f,   1.0f,  -0.1f,  -0.3f,   0.4f,  -1.9f,  -2.0f,  -3.4f,
-     -3.2f,  -1.9f,  -0.1f,  -0.4f,  -0.3f,  -0.1f,   1.9f,   4.2f,   3.3f,   1.7f,  -0.4f,  -1.0f,
-      2.5f,   0.0f,   3.5f,   2.7f,   2.1f,   6.2f,   8.9f,   5.0f,   3.6f,   1.1f,   0.2f,   0.3f,
-      2.4f,   2.5f,   2.2f,  -2.8f,  -3.2f,  -2.5f,  -0.1f,   0.3f,  -3.1f,  -6.2f,  -5.7f,  -5.4f,
-     -6.0f,  -8.5f,  -8.7f, -10.2f,
+     -0.8f,   0.8f,   2.2f,   3.2f,   2.7f,   0.9f,   0.3f,  -0.6f,  -2.2f,  -1.6f,  -2.0f,  -2.0f,
+     -1.7f,  -1.0f,  -0.7f,  -0.2f,   0.3f,  -1.4f,  -0.7f,  -0.3f,   0.8f,   1.5f,   1.2f,   1.3f,
+     -2.4f,  -1.0f,   0.1f,   0.8f,   1.0f,  -1.2f,  -1.2f,  -0.4f,   1.0f,   1.1f,   0.6f,  -1.4f,
+     -2.7f,  -1.8f,  -1.6f,  -0.3f,  -0.3f,   1.0f,  -0.1f,  -0.3f,   0.6f,  -2.1f,  -2.3f,  -2.9f,
+     -2.7f,  -1.9f,  -0.1f,  -0.8f,  -1.1f,   0.0f,   1.9f,   4.1f,   3.6f,   1.6f,  -1.0f,  -0.8f,
+      2.8f,   0.3f,   3.7f,   2.8f,   2.1f,   6.1f,   8.9f,   5.2f,   3.9f,   0.8f,   0.4f,   0.3f,
+      2.4f,   2.5f,   2.4f,  -2.5f,  -3.0f,  -2.7f,   0.0f,   0.1f,  -3.2f,  -6.2f,  -6.3f,  -5.5f,
+     -5.4f,  -8.3f,  -8.8f, -10.2f,
 };
 // clang-format on
 
@@ -1612,6 +1621,7 @@ PianoSpec voicedSpec( int instrument )
     s.m_keyUp = 3.0f;
     s.m_air = 0.17f;
     s.m_airTime = 1.0f;
+    s.m_scatter = 0.35f;
     if ( s.m_instrument == static_cast<int>( PianoInstrumentE::UPRIGHT ) )
     {
         // Against Pianoteq's K2, U4 tall and U4 small.

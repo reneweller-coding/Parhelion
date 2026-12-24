@@ -1567,6 +1567,31 @@ void testPiano()
                fmt( "%s: every key as loud as its neighbours", PianoInstrumentNames[ins] ).c_str(),
                fmt( "%.1f dB from the line, %.1f dB between two keys at the most", rms, step ) );
     }
+    // ... and yet no two keys ring out alike (24.12.2026, PianoSpec::m_scatter): from C4 on three grands' stand 1
+    // to 4 dB from their neighbours' fall over a second and a half, ours stood 0.7.
+    {
+        std::vector<double> fall;
+        for ( int key = 60; key <= 86; ++key )
+        {
+            std::vector<float>       side;
+            const std::vector<float> mid = pianoNote( *piano, key, 0.75f, 2.0, 1.75, 0.0f, 1.0f, 1.0f, &side );
+            const auto               power = [&]( double a, double b )
+            {
+                return 10.0 * std::log10( std::pow( 10.0, 0.1 * levelDb( mid, a, b ) ) +
+                                          std::pow( 10.0, 0.1 * levelDb( side, a, b ) ) );
+            };
+            fall.push_back( power( 0.05, 0.25 ) - power( 1.5, 1.7 ) );
+        }
+        double sum = 0.0;
+        for ( size_t i = 2; i + 2 < fall.size(); ++i )
+        {
+            const double off = fall[i] - ( fall[i - 2] + fall[i - 1] + fall[i] + fall[i + 1] + fall[i + 2] ) / 5.0;
+            sum += off * off;
+        }
+        const double rms = std::sqrt( sum / static_cast<double>( fall.size() - 4 ) );
+        check( rms > 1.2 && rms < 5.0, "every key rings out in its own time",
+               fmt( "%.1f dB from its neighbours' after a second and a half", rms ) );
+    }
     // The treble's colour follows the blow (24.12.2026, PianoSpec::m_colour): the second partial against the first, both
     // channels' power, over four keys (one key's partial may cancel itself in one place).
     {

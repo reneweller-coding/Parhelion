@@ -160,6 +160,11 @@ struct PianoSpec
     /// x = l8 + l9 k + l10 log2 f. Fitted to the partials of seven grands (Tools/pianoref/law.py): 2.6 dB are left.
     std::array<float, 11> m_law = { -1.106f, 0.422f, -1.937f, 1.722f,  0.200f, 0.354f,
                                     -0.582f, 1.409f, -4.169f, -0.563f, 0.333f };
+    /// Every partial of every key its own (m_lossModel 2, 24.12.2026): the scatter of the aftersound's decay, the standard
+    /// deviation of its logarithm; the prompt sound's a third of it, both less over
+    /// the third partial. The law alone let all keys ring out alike, to 2 dB
+    /// a second and a half into the note; a Steinway's stand 4 to 6 dB apart.
+    float m_scatter = 0.0f;
     float m_follow = 0.5f;   ///< how far the prompt decay follows the bridge's mobility (m_lossModel 2): its power
     /// How far a partial's level is evened out against the board's peaks and holes at its frequency (24.12.2026): 0 as the
     /// board has them, 1 not at all; the knock and the free strings hear the board as it is.
