@@ -48,6 +48,13 @@ enum class ProgressionE : int
     LIFT,
     MELANCHOLY,
     TENSION,
+    SWAY,      ///< two chords, two steps each (24.12.2026, this one and the following)
+    RISE,      ///< the tonic held, then the way back up
+    MINOR5,    ///< over the minor dominant to the subdominant
+    OPEN,      ///< up to the relative major and down again
+    AWAY,      ///< starts away from the tonic, the lift made a loop
+    FALL,      ///< a step down, then the subdominant's side
+    BENEATH,   ///< starts on the subdominant
     COUNT
 };
 constexpr int Progressions = static_cast<int>( ProgressionE::COUNT );   ///< how many progressions there are

@@ -116,6 +116,73 @@ inline float sum8( const float *acc, int i )
 
 }   // namespace
 
+void Piano::Air::prepare( double sampleRate, double seconds, float level )
+{
+    // The lengths: a lid's and a floor's first (5 to 10 ms), then a small room's walls; no two in a simple ratio, and
+    // together long enough (288 ms, a mode every 3.5 Hz) that no note meets a single one: with 130 ms a C sharp swelled
+    // by 11 dB while its neighbours fell.
+    static const double Ms[Lines] = { 5.3, 9.7, 17.9, 26.3, 37.1, 49.7, 63.1, 79.3 };
+    m_level = level;
+    for ( int k = 0; k < Lines; ++k )
+    {
+        m_line[k].assign( level > 0.0f ? static_cast<size_t>( std::max( 8.0, Ms[k] * 0.001 * sampleRate ) ) : 0u,
+                          0.0f );
+        m_back[k] = static_cast<float>( std::pow( 10.0, -3.0 * Ms[k] * 0.001 / std::max( seconds, 0.05 ) ) );
+    }
+    m_pole = static_cast<float>( 1.0 - std::exp( -2.0 * PiD * 6500.0 / sampleRate ) );
+    // A small room carries no bass: its reflections begin where its walls are large against the wave. Two poles.
+    m_cutPole = static_cast<float>( 1.0 - std::exp( -2.0 * PiD * 300.0 / sampleRate ) );
+    clear();
+}
+
+void Piano::Air::clear()
+{
+    for ( int k = 0; k < Lines; ++k )
+    {
+        std::fill( m_line[k].begin(), m_line[k].end(), 0.0f );
+        m_at[k] = 0;
+        m_low[k] = 0.0f;
+    }
+    for ( float &c : m_cut ) c = 0.0f;
+}
+
+void Piano::Air::process( float *L, float *R, int n )
+{
+    if ( m_level <= 0.0f || m_line[0].empty() ) return;
+    // Which line hears which side, and which side hears which line, with what sign.
+    static const float In[Lines][2] = {
+        { 1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 0 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, 1 }
+    };
+    static const float Out[Lines][2] = { { 1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 },
+                                         { 1, 0 }, { 0, 1 }, { 0, 1 }, { -1, 0 } };
+    for ( int i = 0; i < n; ++i )
+    {
+        float y[Lines], sum = 0.0f, l = 0.0f, r = 0.0f;
+        for ( int k = 0; k < Lines; ++k )
+        {
+            const float x = m_line[k][static_cast<size_t>( m_at[k] )];
+            m_low[k] += m_pole * ( x - m_low[k] );
+            y[k] = m_low[k] * m_back[k];
+            sum += y[k];
+            l += Out[k][0] * y[k];
+            r += Out[k][1] * y[k];
+        }
+        sum *= 2.0f / static_cast<float>( Lines );
+        m_cut[0] += m_cutPole * ( L[i] - m_cut[0] );
+        m_cut[1] += m_cutPole * ( R[i] - m_cut[1] );
+        m_cut[2] += m_cutPole * ( L[i] - m_cut[0] - m_cut[2] );
+        m_cut[3] += m_cutPole * ( R[i] - m_cut[1] - m_cut[3] );
+        const float inL = L[i] - m_cut[0] - m_cut[2], inR = R[i] - m_cut[1] - m_cut[3];
+        for ( int k = 0; k < Lines; ++k )
+        {
+            m_line[k][static_cast<size_t>( m_at[k] )] = y[k] - sum + In[k][0] * inL + In[k][1] * inR;
+            if ( ++m_at[k] >= static_cast<int>( m_line[k].size() ) ) m_at[k] = 0;
+        }
+        L[i] += m_level * l;
+        R[i] += m_level * r;
+    }
+}
+
 void Piano::prepare( double sampleRate )
 {
     m_mod.prepare( sampleRate, 0x5049414E4Full );   // "PIANO"
@@ -170,6 +237,7 @@ void Piano::setSpec( const PianoSpec &spec )
         m_micL[q] = ( 1.0f - m_width ) * d.m_board.m_micC[q] + m_width * d.m_board.m_micL[q];
         m_micR[q] = ( 1.0f - m_width ) * d.m_board.m_micC[q] + m_width * d.m_board.m_micR[q];
     }
+    m_air.prepare( m_sampleRate, spec.m_airTime, spec.m_air );
     reset();
 }
 
@@ -208,8 +276,11 @@ void Piano::reset()
         v.m_contact = false;
         std::fill( v.m_zr.begin(), v.m_zr.end(), 0.0f );
         std::fill( v.m_zi.begin(), v.m_zi.end(), 0.0f );
-        v.m_thump = v.m_damperNoise = -1;
+        v.m_thump = v.m_damperNoise = v.m_burst = -1;
+        v.m_down = false;
+        v.m_noiseLow[0] = v.m_noiseLow[1] = 0.0f;
     }
+    m_air.clear();
     for ( BoardState *b : { &m_board, &m_symBoard } )
         for ( std::vector<float> *a : { &b->m_zr, &b->m_zi, &b->m_hzr, &b->m_hzi } )
             std::fill( a->begin(), a->end(), 0.0f );
@@ -355,7 +426,17 @@ void Piano::startVoice( Voice &v, int key, float velocity, double late )
     // The key's thump on the keybed (Askenfelt and Jansson 1990): a short force pulse into the board.
     v.m_thump = 0;
     v.m_thumpGain = 3.0f * velocity * velocity * m_spec.m_knock;
+    // The key reaches its bed about when the hammer strikes for a loud note, some milliseconds later for a soft one.
+    v.m_thumpAt = static_cast<int>( ( 0.0015f + 0.005f * ( 1.0f - velocity ) ) * static_cast<float>( m_sampleRate ) );
     v.m_damperNoise = -1;
+    v.m_down = true;
+    // The hammer's noise (PianoSpec::m_burst), brighter with the blow.
+    v.m_burst = m_spec.m_burst > 0.0f ? 0 : -1;
+    v.m_burstGain = m_spec.m_burst * std::pow( velocity, 1.7f );
+    v.m_noisePole =
+        1.0f - std::exp( -TwoPi * ( 900.0f + 8500.0f * velocity * velocity ) / static_cast<float>( m_sampleRate ) );
+    if ( v.m_burst >= 0 )
+        v.m_noise.seed( mixSeed( 0x48414D4Dull, v.m_age * 97u + static_cast<uint64_t>( v.m_key ) ) );   // "HAMM"
 }
 
 void Piano::blockCoefficients( Voice &v, int n )
@@ -369,6 +450,17 @@ void Piano::blockCoefficients( Voice &v, int n )
         v.m_damperNoise = 0;
         v.m_damperNoiseGain = std::min( 1.0f, v.m_lastPeak ) * 0.3f;
         v.m_noise.seed( mixSeed( 0x44414D50ull, v.m_age * 97u + static_cast<uint64_t>( v.m_key ) ) );   // "DAMP"
+    }
+    if ( v.m_down && m_held[v.m_key] == 0 )
+    {
+        v.m_down = false;
+        if ( m_spec.m_keyUp > 0.0f && v.m_burst < 0 )
+        {
+            // The key and the hammer fall back: the burst again, soft and dull (PianoSpec::m_keyUp).
+            v.m_burst = 0;
+            v.m_burstGain = m_spec.m_keyUp;
+            v.m_noisePole = 1.0f - std::exp( -TwoPi * 1100.0f / static_cast<float>( m_sampleRate ) );
+        }
     }
     const float alpha = 1.0f - std::exp( -static_cast<float>( n ) / ( 0.012f * static_cast<float>( m_sampleRate ) ) );
     v.m_damper += ( target - v.m_damper ) * alpha;
@@ -664,7 +756,8 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
         std::fill( m_symRegionF[r], m_symRegionF[r] + n, 0.0f );
     }
     bool       sounding = false;
-    const int  thumpLen = static_cast<int>( 0.0015 * m_sampleRate ), noiseLen = static_cast<int>( 0.04 * m_sampleRate );
+    const int  thumpLen = static_cast<int>( 0.0022 * m_sampleRate ), noiseLen = static_cast<int>( 0.04 * m_sampleRate );
+    const int  burstLen = static_cast<int>( 0.05 * m_sampleRate );
     const bool modded = m_mod.on();
     for ( int vi = 0; vi < Voices; ++vi )
     {
@@ -701,8 +794,8 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
             // The mechanics: the thump and the damper's noise, into the board where the key meets it.
             if ( v.m_thump >= 0 )
             {
-                const int t = v.m_thump + i;
-                if ( t < thumpLen )
+                const int t = v.m_thump + i - v.m_thumpAt;
+                if ( t >= 0 && t < thumpLen )
                     F += m_mechanics * v.m_thumpGain * 0.5f *
                          ( 1.0f - std::cos( TwoPi * static_cast<float>( t ) / static_cast<float>( thumpLen ) ) );
             }
@@ -713,6 +806,15 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
                     F += m_damperNoise * v.m_damperNoiseGain * v.m_noise.bipolar() *
                          std::exp( -6.0f * static_cast<float>( t ) / static_cast<float>( noiseLen ) );
             }
+            if ( v.m_burst >= 0 && v.m_burst + i < burstLen )
+            {
+                // 0.4 ms up, then down with a time constant of 8 ms.
+                const float t = static_cast<float>( v.m_burst + i ) / static_cast<float>( m_sampleRate );
+                v.m_noiseLow[0] += v.m_noisePole * ( v.m_noise.bipolar() - v.m_noiseLow[0] );
+                v.m_noiseLow[1] += v.m_noisePole * ( v.m_noiseLow[0] - v.m_noiseLow[1] );
+                F += m_mechanics * v.m_burstGain * v.m_noiseLow[1] * std::min( 1.0f, t * 2500.0f ) *
+                     std::exp( -t * 125.0f );
+            }
             const float Fg = F * v.m_modGain;
             m_regionF[v.m_region][i] += v.m_w0 * Fg;
             m_regionF[v.m_region + 1][i] += v.m_w1 * Fg;
@@ -720,12 +822,17 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
         if ( v.m_thump >= 0 )
         {
             v.m_thump += n;
-            if ( v.m_thump >= thumpLen ) v.m_thump = -1;
+            if ( v.m_thump >= thumpLen + v.m_thumpAt ) v.m_thump = -1;
         }
         if ( v.m_damperNoise >= 0 )
         {
             v.m_damperNoise += n;
             if ( v.m_damperNoise >= noiseLen ) v.m_damperNoise = -1;
+        }
+        if ( v.m_burst >= 0 )
+        {
+            v.m_burst += n;
+            if ( v.m_burst >= burstLen ) v.m_burst = -1;
         }
         v.m_peak = peak;
         if ( cellEnd )
@@ -737,7 +844,7 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
                 v.m_contact = false;
             v.m_lastPeak = peak;
             v.m_quiet = !v.m_contact && peak < QuietForce ? v.m_quiet + 1 : 0;
-            if ( v.m_quiet > QuietBlocks && v.m_thump < 0 && v.m_damperNoise < 0 ) v.m_key = -1;
+            if ( v.m_quiet > QuietBlocks && v.m_thump < 0 && v.m_damperNoise < 0 && v.m_burst < 0 ) v.m_key = -1;
         }
     }
     // The sympathetic strings listen to the board when some damper is up and something sounds.
@@ -786,6 +893,7 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
         m_lowCut[1].tick( x[1], lp, bp, hp );
         R[i] = hp;
     }
+    m_air.process( L, R, n );
 }
 
 void Piano::process( float *L, float *R, int n )

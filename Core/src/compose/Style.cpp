@@ -16,10 +16,20 @@ const int ProgressionDegrees[Progressions][4] = {
     { 5, 6, 0, 0 },   // VI-VII-i: the lift, the last bars before a drop
     { 0, 3, 5, 6 },   // i-iv-VI-VII: melancholic, the piano's
     { 0, 5, 6, 4 },   // i-VI-VII-v: the minor dominant, Cinematic
+    // 24.12.2026: nine of sixteen Uplifting tracks and as many Dream House ones stood on the first of these. The commonest
+    // loops of 442 trance pieces hold a chord for two steps, and go to v and III as often as to VI and VII.
+    { 0, 0, 5, 5 },   // i-VI, two steps each
+    { 0, 0, 5, 6 },   // i-i-VI-VII
+    { 0, 4, 5, 3 },   // i-v-VI-iv
+    { 0, 2, 6, 5 },   // i-III-VII-VI
+    { 5, 6, 0, 2 },   // VI-VII-i-III
+    { 0, 6, 3, 5 },   // i-VII-iv-VI
+    { 3, 5, 0, 6 },   // iv-VI-i-VII
 };
 const char *const FormTemplateNames[FormTemplates] = { "Anthem", "Dream", "Acid", "Plateau", "Drift" };
-const char *const ProgressionNames[Progressions] = { "i-VI-III-VII", "i-VII-VI-VII", "VI-VII-i", "i-iv-VI-VII",
-                                                     "i-VI-VII-v" };
+const char *const ProgressionNames[Progressions] = { "i-VI-III-VII", "i-VII-VI-VII", "VI-VII-i",    "i-iv-VI-VII",
+                                                     "i-VI-VII-v",   "i-i-VI-VI",    "i-i-VI-VII",  "i-v-VI-iv",
+                                                     "i-III-VII-VI", "VI-VII-i-III", "i-VII-iv-VI", "iv-VI-i-VII" };
 /** @brief the bass figures, in the order of BassPattern */
 const char *const BassPatternNames[BassPatterns] = { "Off-beat", "Rolling", "Gallop", "Walking", "303", "Drone" };
 
@@ -29,7 +39,7 @@ namespace
 using ScT =
     std::array<float, static_cast<int>(
                           ScaleE::COUNT )>;     ///< Aeolian, Dorian, HarmonicMinor, MinorPentatonic, Phrygian, Ionian
-using PrT = std::array<float, Progressions>;    ///< Anthem, Circling, Lift, Melancholy, Tension
+using PrT = std::array<float, Progressions>;    ///< in the order of ProgressionE
 using BaT = std::array<float, BassPatterns>;    ///< Offbeat, Rolling, Gallop, Walking, Acid, Drone
 using FoT = std::array<float, FormTemplates>;   ///< Weights of the form templates: Anthem, Dream, Acid, Plateau, Drift.
 using MxT = std::array<
@@ -61,7 +71,7 @@ const StyleProfile Profiles[static_cast<int>( StyleE::COUNT )] = {
       .m_introSynthDb = -1.0f,
       .m_minor = 0.85f,
       .m_scales = ScT{ 0.75f, 0.05f, 0.15f, 0.0f, 0.05f, 0.0f },
-      .m_progressions = PrT{ 0.5f, 0.15f, 0.0f, 0.15f, 0.2f },
+      .m_progressions = PrT{ 0.18f, 0.08f, 0.0f, 0.08f, 0.1f, 0.08f, 0.1f, 0.12f, 0.09f, 0.1f, 0.06f, 0.05f },
       .m_barsPerChord = 1,
       .m_barsPerChordBreak = 2,
       .m_keyChange = 0.25f,
@@ -101,7 +111,7 @@ const StyleProfile Profiles[static_cast<int>( StyleE::COUNT )] = {
       .m_introSynthDb = -3.0f,
       .m_minor = 0.85f,
       .m_scales = ScT{ 0.55f, 0.3f, 0.05f, 0.0f, 0.1f, 0.0f },
-      .m_progressions = PrT{ 0.2f, 0.4f, 0.0f, 0.2f, 0.2f },
+      .m_progressions = PrT{ 0.08f, 0.2f, 0.0f, 0.1f, 0.1f, 0.16f, 0.1f, 0.06f, 0.06f, 0.04f, 0.1f, 0.04f },
       .m_barsPerChord = 2,
       .m_barsPerChordBreak = 4,
       .m_keyChange = 0.0f,
@@ -143,7 +153,7 @@ const StyleProfile Profiles[static_cast<int>( StyleE::COUNT )] = {
       .m_introSynthDb = -1.0f,
       .m_minor = 0.8f,
       .m_scales = ScT{ 0.8f, 0.1f, 0.1f, 0.0f, 0.0f, 0.0f },
-      .m_progressions = PrT{ 0.3f, 0.2f, 0.1f, 0.4f, 0.0f },
+      .m_progressions = PrT{ 0.14f, 0.09f, 0.0f, 0.18f, 0.05f, 0.08f, 0.08f, 0.14f, 0.1f, 0.06f, 0.08f, 0.04f },
       .m_barsPerChord = 1,
       .m_barsPerChordBreak = 2,
       .m_keyChange = 0.0f,
@@ -185,7 +195,7 @@ const StyleProfile Profiles[static_cast<int>( StyleE::COUNT )] = {
       .m_gapLu = 2.5f,
       .m_minor = 0.7f,
       .m_scales = ScT{ 0.4f, 0.2f, 0.0f, 0.1f, 0.3f, 0.0f },
-      .m_progressions = PrT{ 0.2f, 0.6f, 0.0f, 0.1f, 0.1f },
+      .m_progressions = PrT{ 0.2f, 0.6f, 0.0f, 0.1f, 0.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },
       .m_barsPerChord = 16,
       .m_barsPerChordBreak = 16,
       .m_keyChange = 0.0f,
@@ -225,7 +235,7 @@ const StyleProfile Profiles[static_cast<int>( StyleE::COUNT )] = {
       .m_introSynthDb = -6.0f,
       .m_minor = 0.75f,
       .m_scales = ScT{ 0.5f, 0.35f, 0.0f, 0.15f, 0.0f, 0.0f },
-      .m_progressions = PrT{ 0.3f, 0.3f, 0.0f, 0.4f, 0.0f },
+      .m_progressions = PrT{ 0.1f, 0.16f, 0.0f, 0.16f, 0.04f, 0.18f, 0.1f, 0.06f, 0.06f, 0.04f, 0.08f, 0.04f },
       .m_barsPerChord = 2,
       .m_barsPerChordBreak = 4,
       .m_keyChange = 0.0f,

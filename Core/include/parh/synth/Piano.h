@@ -166,8 +166,14 @@ private:
         float              m_lzi[PianoLongModes] = {};   ///< ... imaginary part
         int                m_thump = -1;                 ///< samples into the key's thump, -1 none
         float              m_thumpGain = 0.0f;           ///< the thump's level
-        int                m_damperNoise = -1;           ///< samples into the damper's noise, -1 none
-        float              m_damperNoiseGain = 0.0f;     ///< the damper noise's level
+        int                m_thumpAt = 0;        ///< when it comes, samples after the hammer (later for a soft blow)
+        int                m_damperNoise = -1;   ///< samples into the damper's noise, -1 none
+        float              m_damperNoiseGain = 0.0f;   ///< the damper noise's level
+        int                m_burst = -1;         ///< samples into the hammer's noise, -1 none (PianoSpec::m_burst)
+        float              m_burstGain = 0.0f;   ///< its level
+        float              m_noiseLow[2] = {};   ///< the noise's low pass, two poles: its states
+        float              m_noisePole = 0.0f;   ///< ... and its coefficient, by the blow
+        bool               m_down = false;       ///< the key was down in the last block (PianoSpec::m_keyUp)
         Rng                m_noise;   ///< its own stream (a shared one would interleave by how the calls are cut)
         // The modulation's values (Phase 5b): the key's own where no slot reaches them.
         double m_bend = 0.0;       ///< semitones
@@ -178,6 +184,36 @@ private:
         float  m_w0 = 1.0f;        ///< its share in the region
         float  m_w1 = 0.0f;        ///< its share in the next region
     };
+    /** @brief The room round the instrument (PianoSpec::m_air): eight lines and a Householder matrix, two in and two out. */
+    struct Air
+    {
+        static constexpr int Lines = 8;            ///< how many delay lines
+        std::vector<float>   m_line[Lines];        ///< the lines
+        int                  m_at[Lines] = {};     ///< where each is written
+        float                m_back[Lines] = {};   ///< each line's gain per round (its decay)
+        float                m_low[Lines] = {};    ///< each line's damping: the low pass's state
+        float                m_pole = 0.3f;        ///< the low pass's coefficient
+        float                m_cut[4] = {};        ///< the input's low cut, two poles per channel: their states
+        float                m_cutPole = 0.02f;    ///< ... and its coefficient
+        float                m_level = 0.0f;       ///< the room against the direct sound
+        /**
+         * @brief The lines for @p sampleRate, a decay of @p seconds and a level of @p level, empty.
+         * @param[in] sampleRate  the sample rate
+         * @param[in] seconds     the decay by 60 dB
+         * @param[in] level       the level, 0 none
+         */
+        void prepare( double sampleRate, double seconds, float level );
+        /** @brief Empties the lines. */
+        void clear();
+        /**
+         * @brief @p n samples of @p L and @p R with their room added.
+         * @param[in,out] L  the left channel
+         * @param[in,out] R  the right channel
+         * @param[in]     n  the samples
+         */
+        void process( float *L, float *R, int n );
+    };
+    Air m_air;   ///< the room
     /**
      * @brief Voice @p i's modulation now; @p strike: its hammer is about to fly (the hardness).
      * @param[in] i       the voice

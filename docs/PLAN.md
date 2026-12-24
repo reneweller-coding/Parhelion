@@ -23,6 +23,40 @@ aus einer im Dokument zitierten Quelle, **[A]** daraus abgeleitet, **[I]** infer
 gemessen. Was dieser Plan neu vorschlägt, ist [I], bis es gemessen ist.
 
 
+## Das Piano, Teilton für Teilton (24.12.2026)
+
+Nutzer: „Schau dir bitte auch nochmal das Physically-based Piano an und versuche, es deutlich natürlicher klingen zu lassen,
+so dass wir mindestens auf Pianoteq-Niveau sind!“ Bis hierher gab `compare.py` jedem Ton eine Zahl je Eigenschaft. Jetzt wird
+jeder Teilton verfolgt (`Tools/pianoref/partials.py`: 48 Töne, je 24 Teiltöne, vier Fenster), dazu alles, was kein Teilton ist
+(`touch.py`: Rauschen, Breite, Anfang, Ende), und eine chromatische Reihe C2 bis C7: gleichmäßig von Taste zu Taste. Der
+Maßstab ist nicht null, sondern wie weit ein echter Flügel von den anderen liegt.
+- **Der Grundton fiel je nach Taste anders.** Die Kopplung an den Boden allein ließ ihn um 1 dB in der ersten Sekunde fallen,
+  wo er kein Mode traf, und um 20, wo er einen traf; Flügel fallen dort gleichmäßig um 10 bis 17 dB. Neu ist ein gemessenes
+  Gesetz (`m_lossModel` 2, `m_law`): zwei Abklingraten und der Anteil des Nachklangs über Taste und Frequenz; der Boden färbt es
+  nur noch (`m_follow`).
+- **Einzelne Töne hatten keinen Grundton.** Cis3 lag 32 dB unter seinen Nachbarn, E5 18, D4 11: Moden, die links und rechts
+  gegeneinander schwingen, löschten sich aus, und der mittlere Hörpunkt (der Breitenregler mischt ihn bei) tat es noch einmal.
+  Unter 200 Hz hören alle drei Punkte einen Mode jetzt mit demselben Vorzeichen und seiner ganzen Leistung (`m_narrow`). Was der
+  Boden an der Frequenz eines Teiltons an Bergen und Löchern hat, wird gegen das Mittel der Oktave ausgeglichen (`m_even`).
+- **Das Spektrum** kommt aus einer Tabelle (`m_voice`: zwölf Tasten mal zwölf Teiltöne), das, was die Nadeln des Intoneurs je
+  Hammer tun. Das eine Spektrumprofil (`m_tilt…`) entfällt.
+- **Was sonst fehlte**: das Geräusch des Hammers (`m_burst`) und der Taste, die zurückkommt (`m_keyUp`); die kleine Räumlichkeit,
+  in der die Referenzen stehen (`m_air`, acht Laufzeiten, kein Hallgerät); schmalere Chöre (`m_course`: der Grundton schwebte um
+  1 dB, ein Flügel um 0,3).
+- **Ergebnis** [M, `partials.py compare`, Abweichung vom Mittel der Referenzen, vorher → nachher, in Klammern ein echtes gegen die
+  anderen]: *Grand* gegen sieben Flügel 7,1 → 3,9 dB (5,6), Abklingen nach 1 s 8,9 → 4,2 dB; *Upright* gegen K2, U4 tall und small
+  8,8 → 4,9 dB (7,0), 7,1 → 4,3; *Soft* gegen fünf Filzklaviere 6,9 → 3,4 dB (7,2), 39 → 3,4 (seine Teiltöne verklangen um 30 bis
+  50 dB zu schnell: der Wurzelverlust 5,5). Von Taste zu Taste springt der Grundton um 1,1 bis 2,9 dB (drei Flügel 1,2 bis 2,8,
+  vorher bis 7 und drei Töne ohne Grundton), er fällt je Oktave ab C2 um 11, 12, 16 und 24 dB in der ersten Sekunde (Flügel
+  9 bis 14, 9 bis 14, 14 bis 19, 25 bis 26). Näher am Mittel als ein echter Flügel heißt nicht besser als einer: es heißt, dass die
+  Messung keinen Unterschied der Art mehr findet, nur noch einen der Person. Gehört hat es noch niemand.
+- **Offen**: leiseste Anschläge der Mittellage in Upright und Soft 3 bis 5 dB zu hell; das Pedal klingt im Diskant etwas schwächer
+  nach als bei Steinway und Bechstein (2 bis 3 dB).
+- **Prüfsteine**: `testPiano` spielt jetzt die Intonation des Grand (vorher den Entwurf ohne sie) und prüft neu, dass die
+  Grundtöne der Mittellage gleich fallen und keiner anschwillt.
+
+Die Lautheit der 1024 Klavier-Presets ist mit dem neuen Entwurf neu gemessen (`PresetTrims.inl`, `PARH_BANK_ONLY=11`).
+
 ## Das Piano mit Stulovs Hämmern (20.10.2026, aus Nacreous)
 
 Nutzer (in Nacreous, dessen Filztasten jetzt Parhelions Piano spielen): „Update das Piano dann auch in anderen
@@ -172,7 +206,7 @@ gelesen und die Lücke um 1 bis 3 LU unterschätzt). Die Profile (compose/Style.
   Kandidaten je Track, der nächste an Länge und Breakdown-Anteil gewinnt; Gesamtlänge auf 32 Takte über Outro oder ersten
   Groove (nie das Intro); Breakdown mit Intro, Tease, Peak; Build mit Kick, Roll, Riser; Layer-Matrix je 8 Takte mit
   Regel 1 (jeder Block ändert etwas); Mini-Breaks; leerer letzter Schlag vor jedem Drop.
-- **Harmonik** (compose/Harmony.h): Tonart nach Profil (Grundtöne D bis A bevorzugt), die fünf Progressionen, Dur über
+- **Harmonik** (compose/Harmony.h): Tonart nach Profil (Grundtöne D bis A bevorzugt), die Progressionen (fünf, seit 24.12.2026 zwölf), Dur über
   die parallelen Funktionen, harmonischer Rhythmus je Sektion, VII in den zwei Takten vor jedem Drop und Auflösung auf i,
   Acid statisch mit Quart-/Quintwechsel alle 16 Takte, Cinematic-Terzrückung nach dem zweiten Breakdown.
 - **Komponist** (compose/Composer.h): alle Stimmen aus Plan und Harmonie (Bassfiguren Offbeat, Rolling, Gallop, Walking,
@@ -733,6 +767,32 @@ liegt mehr als 15 dB unter dem Median seines Synths.
 - *Platz im Mix* (`Tools/soundcheck.py`, `PLACES`): Eine Stimme, die im Mix verschwindet oder über ihm schreit, lässt den
   Klangvergleich fehlschlagen; `--update` nimmt einen solchen Stand nicht auf. Stumme Presets findet `testPresetBank`.
 
+  **Das Motiv behält seine Form (24.12.2026).** Gemessen an 471 Trance-Melodien (Transkriptionen, nur Statistik) kam in einer
+  Phrase von Uplifting die Form eines halben Takts zu 25 % wieder, bei den Vorbildern zu 66 %; der Umfang war 17 statt 10
+  Halbtöne, die Sprünge ab einer Quarte 34 statt 18 %. Ursache: `writeLeadOnce` zog bei jedem Akkordwechsel die Töne neu, die
+  kein Akkordton mehr waren. Jetzt rückt `fitting` jeden Takt des Motivs als Ganzes um so wenige Stufen, dass die wenigsten
+  Töne am Akkord reiben, und nur ein Ton, der dann noch reibt, weicht für sich aus. Auf Schlag 1 und 3 dürfen dafür Quarte und
+  None stehen (drei von vier bleiben Akkordtöne), nie ein Halbton neben dem Akkord. Der zweite Takt des Motivs beginnt wie der
+  erste (`echoed`), sechs von zehn Tracks sagen A A' A A'' statt A A' B A'', und der Track schließt auf Tonika, Quinte oder
+  offen (`closing`). Danach: Form 53 %, Umfang 10, Sprünge 18 %, Reibung unverändert 0,4 %. Feste Prüfung: `melodycheck`.
+
+  **Der Bass hat eine eigene Figur (24.12.2026, `drawBassLine`, Composer.cpp).** Alle Stücke teilten sich drei Rhythmen und
+  spielten nur den Grundton. In 106 Basslinien aus Trance-Packs (nur Statistik) hat eine von sechzehn sieben Rhythmen, 57 %
+  sind `.xxx`, jede sechste Bewegung ist eine Oktave. Jetzt zieht jeder Track aus Varianten von Rolling, Gallop und Offbeat,
+  gibt einzelnen Tönen Oktave oder Quinte, schließt jeden vierten Takt mit einer Wendung und führt zum Grundton des nächsten
+  Akkords. Danach: fünf bis sechs Rhythmen, `.xxx` 44 bis 50 %, Oktaven 16 bis 25 %. Acid behält den schlichten Offbeat, die
+  303 ist dort die Linie.
+
+  **Jeder Track hat sein eigenes Schlagzeug (24.12.2026, `drawDrumKit`, Composer.cpp).** Congas, Tamburin, Ride, Shaker und
+  offene Hi-Hat spielten in jedem Stück dasselbe, die geschlossene Hi-Hat eines von zwei Mustern, die Tom-Spur nie. In 50
+  Trance-Kits (MIDI, nur Statistik) sind Kick und Clap immer gleich, aber von sechzehn haben 14,6 eine eigene geschlossene
+  Hi-Hat, 13,3 eine eigene Percussion und 8,5 eine eigene offene; in 30 bis 44 % weicht der letzte von vier Takten ab.
+  Jetzt zieht der Track jede Spur als Zelle aus einem Viertel-, halben oder ganzen Takt, mit einer Wendung in jedem vierten
+  Takt, die Congas in zwei bis drei Tonhöhen, dazu leise Claps vor jedem achten Taktwechsel und Tom-Läufe in die Grooves.
+  Danach auf sechzehn: 12 bis 14 geschlossene Hi-Hats, jede Conga anders, 4 offene. Kick, Clap und der Offbeat bleiben. Feste
+  Prüfung für Bass, Schlagzeug, Lead und Pluck: `varietycheck` (Tools/varietycheck.py) zählt je Stimme die Rhythmen, die
+  zwölf Seeds untereinander haben.
+
 *Mehr Klänge:* Die Gruppen werden nach dem Quadrat ihres Gewichts gezogen (vorher der dritten Potenz), die Helligkeit
 breiter, und Acid hat für Lead, Pad und Pluck mehr Gruppen zur Wahl.
 
@@ -885,6 +945,17 @@ zweiten Breakdown; in Cinematic danach häufig eine kleine Terz aufwärts ("Epic
 | VI–VII–i (−i/−VII) | F–G–Am | kadenzartig, "lift" | letzte 8 Takte vor dem Drop, Dream House |
 | i–iv–VI–VII | Am–Dm–F–G | melancholischer | Piano-Themen, Dream House, Deep |
 | i–VI–VII–v | Am–F–G–Em | mehr Spannung durch Moll-Dominante | Cinematic |
+| i–i–VI–VI | Am–Am–F–F | zwei Takte je Akkord, weit | Uplifting, Progressive, Deep |
+| i–i–VI–VII | Am–Am–F–G | derselbe Gang, am Ende hinauf | Uplifting, Dream House |
+| i–v–VI–iv | Am–Em–F–Dm | Moll-Dominante früh | Progressive, Deep |
+| i–III–VII–VI | Am–C–G–F | offen, dann hinab | Uplifting, Dream House |
+| VI–VII–i–III | F–G–Am–C | beginnt fern der Tonika | Uplifting, Cinematic |
+| i–VII–iv–VI | Am–G–Dm–F | fällt | Deep, Progressive |
+| iv–VI–i–VII | Dm–F–Am–G | die Tonika erst im dritten Takt | Dream House, Cinematic |
+
+Die letzten sieben seit 24.12.2026: in 442 von 900 Trance-Stücken (MIDI, nur Statistik) ließ sich die Schleife lesen; am
+häufigsten stehen Akkorde dort zwei Takte, die häufigsten Schritte sind i–VI, VI–i, III–i, i–III und i–v. Vorher spielten neun
+von sechzehn Tracks in Uplifting und Dream House dieselbe Schleife i–VI–III–VII.
 
 **Satz.** Die Progression liegt als Pad und/oder rhythmischer Pluck ("Chord Stab"); die Basslinie folgt den Grundtönen und
 signalisiert den Wechsel, während das Pad fast statisch "schwebt". Voicing-Regeln: Pads ab etwa 200 Hz (A3 als tiefste

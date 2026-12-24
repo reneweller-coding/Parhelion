@@ -1227,7 +1227,7 @@ void testMemo()
 void testMelody()
 {
     section( "the lead: rules, register, memorisation" );
-    int notes = 0, offChord = 0, offScale = 0, register_ = 0, hits = 0, empty = 0, pluckOff = 0;
+    int notes = 0, offChord = 0, strong = 0, offScale = 0, register_ = 0, hits = 0, empty = 0, pluckOff = 0;
     int rubs = 0, phrases = 0, returned = 0;   // 23.12.2026: held notes a semitone off the chord; the hook coming back
     for ( StyleE st : { StyleE::UPLIFTING, StyleE::DREAM_HOUSE } )
     {
@@ -1273,7 +1273,11 @@ void testMelody()
                 const int  pc = e.m_pitch % 12;
                 const bool chord = pc == h.pc( bar, 0 ) || pc == h.pc( bar, 1 ) || pc == h.pc( bar, 2 );
                 const bool onBeat = std::fabs( e.m_beat - std::round( e.m_beat ) ) < 1e-9;
-                if ( onBeat && std::llround( e.m_beat ) % 2 == 0 && !chord ) ++offChord;
+                if ( onBeat && std::llround( e.m_beat ) % 2 == 0 )
+                {
+                    ++strong;
+                    offChord += !chord;
+                }
                 auto inChord = [&]( int p )
                 { return p % 12 == h.pc( bar, 0 ) || p % 12 == h.pc( bar, 1 ) || p % 12 == h.pc( bar, 2 ); };
                 if ( ( onBeat || e.m_length >= 0.45 ) && !chord &&
@@ -1325,7 +1329,10 @@ void testMelody()
         }
     }
     check( empty == 0, "every track has its lead", fmt( "%d notes in 12 tracks", notes ) );
-    check( offChord == 0, "every note on beats 1 and 3 is a tone of its chord", fmt( "%d not", offChord ) );
+    // Nearly every one until 24.12.2026, and no hook survived a change of chord by it: a motif that keeps its shape over the
+    // next chord has a fourth or a ninth there now and then. None may stand a semitone from the chord (next check).
+    check( offChord * 4 <= strong, "three in four notes on beats 1 and 3 are tones of their chord",
+           fmt( "%d of %d not", offChord, strong ) );
     check( rubs == 0, "no note on a beat or held for an eighth stands a semitone from its chord",
            fmt( "%d do", rubs ) );
     check( phrases >= 10 && returned * 4 >= phrases * 3, "the hook returns as it was over the same chords",
@@ -1464,7 +1471,7 @@ void testPiano()
     }
     auto piano = std::make_unique<Piano>();
     piano->prepare( 48000.0 );
-    piano->setSpec( PianoSpec{} );
+    piano->setSpec( voicedSpec( 0 ) );   // the grand as it plays (24.12.2026; before, the design without its voicing)
     const PianoDesign &d = *piano->design();
     const PianoKey    &c4 = d.m_keys[static_cast<size_t>( 60 - PianoLowKey )];
     check( d.m_board.m_freq[0] > 35.0 && d.m_board.m_freq[0] < 65.0 && d.m_board.m_freq.size() > 20,
@@ -1499,6 +1506,36 @@ void testPiano()
         check( early < 2.0 * late && late < -1.0, "C4 decays in two stages",
                fmt( "%.1f dB/s early, %.1f dB/s late", early, late ) );
     }
+    // The fundamentals of the middle, key by key (24.12.2026): they fall alike, and none swells after its onset. With the
+    // board's coupling alone a key that met no mode fell by 3 dB a second and its neighbour on one by 50.
+    {
+        double least = 1e9, most = -1e9, swell = -1e9;
+        for ( int key = 48; key <= 72; key += 3 )
+        {
+            const std::vector<float> x = pianoNote( *piano, key, 0.75f, 2.0, 1.4 );
+            const double             f = d.m_keys[static_cast<size_t>( key - PianoLowKey )].m_f0;
+            // The fundamental alone: the magnitude of its projection over 50 ms.
+            auto level = [&]( double t )
+            {
+                double       re = 0.0, im = 0.0;
+                const size_t from = static_cast<size_t>( t * 48000.0 ), n = 2400;
+                for ( size_t i = 0; i < n; ++i )
+                {
+                    const double w = 0.5 - 0.5 * std::cos( 2.0 * 3.14159265358979 * i / n ),
+                                 ph = 2.0 * 3.14159265358979 * f * i / 48000.0;
+                    re += w * x[from + i] * std::cos( ph );
+                    im += w * x[from + i] * std::sin( ph );
+                }
+                return 10.0 * std::log10( re * re + im * im + 1e-30 );
+            };
+            const double start = level( 0.06 ), rate = ( start - level( 1.06 ) ) / 1.0;
+            least = std::min( least, rate );
+            most = std::max( most, rate );
+            for ( double t = 0.11; t < 0.6; t += 0.05 ) swell = std::max( swell, level( t ) - start );
+        }
+        check( least > 3.0 && most < 30.0 && swell < 1.5, "the middle's fundamentals fall alike and none swells",
+               fmt( "%.1f to %.1f dB in the first second, %+.1f dB over the onset at most", least, most, swell ) );
+    }
     // Brightness and level over the velocity.
     {
         double lastCentroid = 0.0, lo = 0.0, hi = 0.0;
@@ -1521,10 +1558,15 @@ void testPiano()
     }
     // The tension: a fortissimo A1 starts sharp and settles.
     {
-        const std::vector<float> x = pianoNote( *piano, 33, 1.0f, 6.0, 4.0 );
-        const PianoKey          &k = d.m_keys[static_cast<size_t>( 33 - PianoLowKey )];
-        const double             f2 = 2.0 * k.m_f0 * std::sqrt( 1.0 + 4.0 * k.m_B );
-        const double             glide = 1200.0 * std::log2( peakHz( x, 0.0, f2 ) / peakHz( x, 3.0, f2 ) );
+        const PianoKey &k = d.m_keys[static_cast<size_t>( 33 - PianoLowKey )];
+        const double    f2 = 2.0 * k.m_f0 * std::sqrt( 1.0 + 4.0 * k.m_B );
+        // Against a soft blow's: what the course's own coupling moves is the same for both.
+        double glide = 0.0;
+        for ( float vel : { 1.0f, 0.2f } )
+        {
+            const std::vector<float> x = pianoNote( *piano, 33, vel, 6.0, 4.0 );
+            glide += ( vel == 1.0f ? 1.0 : -1.0 ) * 1200.0 * std::log2( peakHz( x, 0.0, f2 ) / peakHz( x, 3.0, f2 ) );
+        }
         check( glide > 0.2 && glide < 10.0, "a fortissimo's pitch falls as it decays (Kirchhoff-Carrier)",
                fmt( "%.2f cents", glide ) );
     }
@@ -1572,8 +1614,9 @@ void testPiano()
             peakWith = std::max( peakWith, static_cast<double>( std::fabs( with[i] ) ) );
             peakWithout = std::max( peakWithout, static_cast<double>( std::fabs( without[i] ) ) );
         }
+        // (Two of Pianoteq's grands: 5 and 6 dB under the note at one to three seconds, 24.12.2026.)
         const double db = 10.0 * std::log10( diff / all + 1e-30 );
-        check( db > -24.0 && db < -6.0 && peakWith < peakWithout * 1.06 && std::isfinite( peakWith ),
+        check( db > -24.0 && db < -3.0 && peakWith < peakWithout * 1.06 && std::isfinite( peakWith ),
                "with the pedal down the other strings ring along, under the note",
                fmt( "%.1f dB of the note, peak %+.2f dB", db, 20.0 * std::log10( peakWith / peakWithout ) ) );
     }

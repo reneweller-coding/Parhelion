@@ -16,7 +16,11 @@
 namespace parh
 {
 
-/** @brief the instruments' names, in the order of PianoInstrument */
+/** @brief The keys the voicing table has (PianoSpec::m_voice), MIDI numbers. */
+const int PianoVoiceKey[PianoVoiceKeys] = { 24, 36, 43, 48, 55, 60, 64, 67, 72, 79, 84, 96 };
+/** @brief The partials the voicing table has. */
+const int PianoVoicePartial[PianoVoicePartials] = { 1, 2, 3, 4, 5, 6, 8, 10, 13, 17, 24, 40 };
+/** @brief The instruments' names (PianoInstrumentE). */
 const char *const PianoInstrumentNames[PianoInstruments] = { "Grand", "Baby Grand", "Upright", "Soft" };
 
 void PianoModes::resize( int n )
@@ -30,6 +34,7 @@ namespace
 {
 
 constexpr double PiD = 3.14159265358979323846;   ///< pi
+constexpr double UsualWidth = 0.7;               ///< the page's width where nobody touched it (piano.width)
 using cd = std::complex<double>;                 ///< A complex number.
 using PtT = std::array<double, 2>;               ///< A point of the plate, m (x across the grain, y along it).
 
@@ -956,6 +961,19 @@ void designBoard( PianoDesign &d, const Instrument &ins, const PlateModes &pm, u
         b.m_micL[static_cast<size_t>( n )] = static_cast<float>( pm.shape( n, mics[0][0], mics[0][1] ) * rad );
         b.m_micC[static_cast<size_t>( n )] = static_cast<float>( pm.shape( n, mics[1][0], mics[1][1] ) * rad );
         b.m_micR[static_cast<size_t>( n )] = static_cast<float>( pm.shape( n, mics[2][0], mics[2][1] ) * rad );
+        if ( d.m_spec.m_narrow > 0.0f )
+        {
+            const double open = std::clamp( std::log2( f / 200.0 ) / std::log2( 1200.0 / 200.0 ), 0.0, 1.0 );
+            const float  one = static_cast<float>( d.m_spec.m_narrow * ( 1.0 - open ) );
+            float       &l = b.m_micL[static_cast<size_t>( n )], &rr = b.m_micR[static_cast<size_t>( n )];
+            // Every point hears the mode with the same sign and its whole power: with the middle alone, the modes that
+            // stand against each other left and right were lost, and C sharp 3 had no fundamental. The middle's own
+            // point as well: the page's width mixes it in (Piano::setSpec), and its sign put other notes out.
+            const float both = std::copysign( std::sqrt( 0.5f * ( l * l + rr * rr ) ), l + rr );
+            l += one * ( both - l );
+            rr += one * ( both - rr );
+            b.m_micC[static_cast<size_t>( n )] += one * ( both - b.m_micC[static_cast<size_t>( n )] );
+        }
         b.m_accR[static_cast<size_t>( n )] = static_cast<float>( -2.0 * sigma );
         b.m_accI[static_cast<size_t>( n )] = static_cast<float>( ( w * w - sigma * sigma ) / w );
     }
@@ -990,9 +1008,12 @@ void designBoard( PianoDesign &d, const Instrument &ins, const PlateModes &pm, u
         pos[q] = mainLen + 0.3 +
                  polylineLength( bassB ) * ( q - PianoMainRegions ) / ( PianoRegions - PianoMainRegions - 1.0 );
     const double Q = 1.0 / ( std::pow( 2.0, 1.0 / 8.5 ) - 1.0 );
+    b.m_highHz.clear();
+    b.m_highZeta = 1.0 / ( 2.0 * Q );
     for ( int j = 0; j < H; ++j )
     {
         const double f = fLo * std::pow( fHi / fLo, ( j + 0.5 ) / H ), w = 2.0 * PiD * f;
+        b.m_highHz.push_back( f );
         const double sigma = w / ( 2.0 * Q );
         const cd     lam( -sigma, w );
         const cd     p = std::exp( lam * T ), g = ( p - 1.0 ) / lam;
@@ -1069,6 +1090,123 @@ double sinc( double x )
     return std::fabs( x ) < 1e-9 ? 1.0 : std::sin( x ) / x;
 }
 
+/** @brief Where a key meets the board: the first of two region points of its bridge and their shares. */
+struct PianoKeyPlace
+{
+    int    m_region = 0;   ///< the first region point
+    double m_w0 = 1.0;     ///< its share of the force
+    double m_w1 = 0.0;     ///< the next one's
+};
+
+/**
+ * @brief Where the key @p midi meets the board.
+ * @param[in] midi  its MIDI note
+ * @return the place on its bridge
+ */
+PianoKeyPlace keyPlace( int midi )
+{
+    PianoKeyPlace p;
+    if ( midi >= PianoBassBreak )
+    {
+        const double t = ( 108.0 - midi ) / ( 108.0 - PianoBassBreak ) * ( PianoMainRegions - 1 );
+        p.m_region = std::min( static_cast<int>( t ), PianoMainRegions - 2 );
+        p.m_w1 = t - p.m_region;
+    }
+    else
+    {
+        const double t = ( PianoBassBreak - 1.0 - midi ) / ( PianoBassBreak - 1.0 - PianoLowKey ) *
+                         ( PianoRegions - PianoMainRegions - 1 );
+        p.m_region = PianoMainRegions + std::min( static_cast<int>( t ), PianoRegions - PianoMainRegions - 2 );
+        p.m_w1 = t - ( p.m_region - PianoMainRegions );
+    }
+    p.m_w0 = 1.0 - p.m_w1;
+    return p;
+}
+
+/**
+ * @brief The power the board passes from key @p k's bridge point to the two listening points at @p hz (at the page's usual
+ *        width), their mean, with the high bank.
+ * @param[in] b   the board
+ * @param[in] k   the key
+ * @param[in] hz  the frequency
+ * @return the power, on the scale of the board's own output
+ */
+double boardPower( const PianoBoard &b, int k, double hz )
+{
+    const double w = 2.0 * PiD * hz;
+    const size_t count = b.m_freq.size();
+    const cd     s( 0.0, w );
+    cd           left = 0.0, right = 0.0;
+    // Where the force really enters: between two of the bridge's regions, as the voice plays it, not at the key's own point.
+    const PianoKeyPlace at = keyPlace( PianoLowKey + k );
+    const size_t        P = static_cast<size_t>( b.m_modes.m_padded );
+    for ( size_t n = 0; n < count; ++n )
+    {
+        const double wn = 2.0 * PiD * b.m_freq[n], sigma = 0.5 * b.m_loss[n] * wn;
+        const cd     lam( -sigma, std::sqrt( std::max( 0.0, wn * wn - sigma * sigma ) ) );
+        const cd     a( b.m_accR[n], b.m_accI[n] );
+        const cd     h = 0.5 * ( a / ( s - lam ) + std::conj( a ) / ( s - std::conj( lam ) ) ) *
+                         ( at.m_w0 * b.m_shape[static_cast<size_t>( at.m_region ) * P + n] +
+                           at.m_w1 * b.m_shape[static_cast<size_t>( at.m_region + 1 ) * P + n] );
+        left += h * ( ( 1.0 - UsualWidth ) * b.m_micC[n] + UsualWidth * b.m_micL[n] );
+        right += h * ( ( 1.0 - UsualWidth ) * b.m_micC[n] + UsualWidth * b.m_micR[n] );
+    }
+    const size_t H = static_cast<size_t>( b.m_high.m_padded );
+    for ( size_t j = 0; j < b.m_highHz.size(); ++j )
+    {
+        const double wn = 2.0 * PiD * b.m_highHz[j];
+        const cd     lam( -wn * b.m_highZeta, wn );
+        const double shape = at.m_w0 * b.m_highShape[static_cast<size_t>( at.m_region ) * H + j] +
+                             at.m_w1 * b.m_highShape[static_cast<size_t>( at.m_region + 1 ) * H + j];
+        const cd     h = 0.5 * ( 1.0 / ( s - lam ) + 1.0 / ( s - std::conj( lam ) ) ) * shape;
+        left += h * static_cast<double>( b.m_highL[j] );
+        right += h * static_cast<double>( b.m_highR[j] );
+    }
+    return 0.5 * ( std::norm( left ) + std::norm( right ) );
+}
+
+/**
+ * @brief The mean of @p of over an octave around @p hz: what a peak or a hole is measured against.
+ * @param[in] hz  the frequency
+ * @param[in] of  the function of the frequency
+ * @return its mean at thirteen places
+ */
+template <typename Fn>
+double octaveMean( double hz, Fn of )
+{
+    double sum = 0.0;
+    for ( int i = -6; i <= 6; ++i ) sum += of( hz * std::pow( 2.0, i / 12.0 ) );
+    return sum / 13.0;
+}
+
+/**
+ * @brief The voicing table (PianoSpec::m_voice) for partial @p n of the key @p midi.
+ * @param[in] spec  the specification
+ * @param[in] midi  the key's MIDI note
+ * @param[in] n     the partial
+ * @return the gain, a factor
+ */
+double voicedPartial( const PianoSpec &spec, int midi, int n )
+{
+    auto between = []( const int *at, int count, double x, int &i, double &u, bool logs )
+    {
+        auto of = [&]( int q )
+        { return logs ? std::log2( static_cast<double>( at[q] ) ) : static_cast<double>( at[q] ); };
+        i = 0;
+        while ( i < count - 2 && x > of( i + 1 ) ) ++i;
+        u = std::clamp( ( x - of( i ) ) / ( of( i + 1 ) - of( i ) ), 0.0, 1.0 );
+    };
+    int    k = 0, p = 0;
+    double u = 0.0, v = 0.0;
+    between( PianoVoiceKey, PianoVoiceKeys, midi, k, u, false );
+    between( PianoVoicePartial, PianoVoicePartials, std::log2( static_cast<double>( n ) ), p, v, true );
+    auto at = [&]( int kk, int pp )
+    { return static_cast<double>( spec.m_voice[static_cast<size_t>( kk * PianoVoicePartials + pp )] ); };
+    const double db = ( 1.0 - u ) * ( ( 1.0 - v ) * at( k, p ) + v * at( k, p + 1 ) ) +
+                      u * ( ( 1.0 - v ) * at( k + 1, p ) + v * at( k + 1, p + 1 ) );
+    return std::pow( 10.0, db / 20.0 );
+}
+
 /**
  * @brief The coupling kappa = 2 f0 Z0 Y, bounded where a partial meets a board resonance: the perturbation that gives it
  *        holds for weak coupling; where the board's mobility peaks, string and board share the energy instead, and the
@@ -1105,7 +1243,7 @@ void designKey( PianoDesign &d, const Instrument &ins, int k, Rng &r )
     const int    N = key.m_strings;
     // The course: the strings' mistuning (the unison width plus the condition), never quite zero.
     double       cents[3] = { 0.0, 0.0, 0.0 };
-    const double u = d.m_spec.m_unison;
+    const double u = d.m_spec.m_unison * d.m_spec.m_course;
     if ( N == 2 )
     {
         cents[0] = -0.5 * u;
@@ -1151,11 +1289,30 @@ void designKey( PianoDesign &d, const Instrument &ins, int k, Rng &r )
             const double fk = kk * key.m_f0 * std::sqrt( 1.0 + key.m_B * kk * kk ), wk = 2.0 * PiD * fk;
             const cd     Y = admittanceAt( d.m_board, shape, fk ) * static_cast<double>( d.m_spec.m_impedance ) *
                              static_cast<double>( d.m_spec.m_coupling ) * ( pol == 0 ? 1.0 : 0.25 );
-            const cd     kappa = boundedCoupling( 2.0 * key.m_f0 * key.m_z0 * Y, N, fk, ins, d.m_spec.m_boardLoss );
-            const double sigmaInt =
-                ( d.m_spec.m_lossModel == 1 ? ( key.m_wound ? 5e-5 : 7.5e-5 ) * wk * ins.m_stringLoss
-                                            : b1 + b3 * wk * wk ) +
-                static_cast<double>( d.m_spec.m_partialLoss ) * b1 * ( std::sqrt( kk ) - 1.0 );
+            cd           kappa = boundedCoupling( 2.0 * key.m_f0 * key.m_z0 * Y, N, fk, ins, d.m_spec.m_boardLoss );
+            double sigmaInt = ( d.m_spec.m_lossModel == 1 ? ( key.m_wound ? 5e-5 : 7.5e-5 ) * wk * ins.m_stringLoss
+                                                          : b1 + b3 * wk * wk ) +
+                              static_cast<double>( d.m_spec.m_partialLoss ) * b1 * ( std::sqrt( kk ) - 1.0 );
+            double across = pol == 0 ? 1.0 : 0.05 * 0.3;   // what the horizontal course passes on, against the vertical
+            if ( d.m_spec.m_lossModel == 2 )
+            {
+                // The measured law (PianoSpec::m_law).
+                const std::array<float, 11> &l = d.m_spec.m_law;
+                const double                 oct = ( key.m_midi - 60 ) / 12.0, khz = fk / 1000.0;
+                sigmaInt = std::exp( l[0] + l[1] * oct ) + std::exp( l[2] ) * std::pow( khz, l[3] );
+                const double prompt = std::exp( l[4] + l[5] * oct ) + std::exp( l[6] ) * std::pow( khz, l[7] );
+                const cd     here = admittanceAt( d.m_board, shape, fk );
+                const double mean =
+                    octaveMean( fk, [&]( double hz ) { return admittanceAt( d.m_board, shape, hz ).real(); } );
+                const double re = prompt * d.m_spec.m_impedance / N *
+                                  std::clamp( std::pow( here.real() / std::max( mean, 1e-12 ),
+                                                        static_cast<double>( d.m_spec.m_follow ) ),
+                                              0.4, 2.5 );
+                kappa =
+                    re * cd( pol == 0 ? 1.0 : 0.02,
+                             pol == 0 ? std::clamp( here.imag() / std::max( here.real(), 1e-12 ), -0.4, 0.4 ) : 0.0 );
+                if ( pol == 1 ) across = std::exp( 0.5 * ( l[8] + l[9] * oct + l[10] * std::log2( khz ) ) );
+            }
             cd s[3], lam[3];
             for ( int j = 0; j < N; ++j ) s[j] = cd( -sigmaInt, wk * std::pow( 2.0, cents[j] / 1200.0 ) );
             courseEigen( s, N, kappa, lam );
@@ -1163,8 +1320,16 @@ void designKey( PianoDesign &d, const Instrument &ins, int k, Rng &r )
             const double spatial =
                 std::sin( kk * PiD * key.m_strikeRatio ) * sinc( kk * PiD * hammerWidth / ( 2.0 * key.m_length ) );
             const double common = 2.0 / ( key.m_mu * key.m_length ) * spatial / N * ( pol == 0 ? 1.0 : 0.05 );
+            const double evened = d.m_spec.m_even <= 0.0f
+                                      ? 1.0
+                                      : std::pow( std::clamp( octaveMean( fk, [&]( double hz )
+                                                                          { return boardPower( d.m_board, k, hz ); } ) /
+                                                                  std::max( boardPower( d.m_board, k, fk ), 1e-30 ),
+                                                              0.02, 50.0 ),
+                                                  0.5 * d.m_spec.m_even );
             const double wOut = ( ( kk & 1 ) ? -1.0 : 1.0 ) * kk * PiD * key.m_tension / key.m_length *
-                                ( pol == 0 ? 1.0 : 0.3 ) * ( tilt != 0.0 ? std::pow( kk, -tilt ) : 1.0 );
+                                ( pol == 0 ? 1.0 : across / 0.05 ) * ( tilt != 0.0 ? std::pow( kk, -tilt ) : 1.0 ) *
+                                evened * voicedPartial( d.m_spec, key.m_midi, kk );
             const cd     c( 0.0, -1.0 / wk );
             for ( int m = 0; m < N; ++m )
             {
@@ -1259,19 +1424,9 @@ void designKey( PianoDesign &d, const Instrument &ins, int k, Rng &r )
                 : 0.0f;
     }
     // Where the key meets the board: between two region points of its bridge.
-    if ( key.m_midi >= PianoBassBreak )
-    {
-        const double t = ( 108.0 - key.m_midi ) / ( 108.0 - PianoBassBreak ) * ( PianoMainRegions - 1 );
-        key.m_region = std::min( static_cast<int>( t ), PianoMainRegions - 2 );
-        key.m_regionW1 = static_cast<float>( t - key.m_region );
-    }
-    else
-    {
-        const double t = ( PianoBassBreak - 1.0 - key.m_midi ) / ( PianoBassBreak - 1.0 - PianoLowKey ) *
-                         ( PianoRegions - PianoMainRegions - 1 );
-        key.m_region = PianoMainRegions + std::min( static_cast<int>( t ), PianoRegions - PianoMainRegions - 2 );
-        key.m_regionW1 = static_cast<float>( t - ( key.m_region - PianoMainRegions ) );
-    }
+    const PianoKeyPlace place = keyPlace( key.m_midi );
+    key.m_region = place.m_region;
+    key.m_regionW1 = static_cast<float>( place.m_w1 );
     key.m_regionW0 = 1.0f - key.m_regionW1;
     key.m_pan = static_cast<float>( ( key.m_midi - 64.5 ) / 43.5 );
 }
@@ -1315,56 +1470,126 @@ std::shared_ptr<PianoDesign> build( const PianoSpec &spec, double sampleRate )
 
 }   // namespace
 
+namespace
+{
+
+// The voicing tables (PianoSpec::m_voice), dB, a row a key of PianoVoiceKey, a column a partial of PianoVoicePartial: written
+// by Tools/pianoref/voice.py from the partials of seven of Pianoteq's grands, three uprights and five felted pianos.
+// clang-format off
+/// The grand's table, m_voice (24.12.2026): dB, a row a key of PianoVoiceKey, a column a partial of PianoVoicePartial.
+constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> GrandVoice = {
+    -1.7f, 5.9f, 3.4f, -1.9f, -6.0f, -1.4f, -6.9f, -11.6f, -5.1f, -6.4f, 2.8f, 1.4f,
+    4.4f, 1.4f, -1.2f, -7.7f, -4.3f, -0.3f, -0.1f, -3.5f, -1.8f, -4.8f, 4.4f, 2.2f,
+    7.9f, -0.3f, -1.4f, 4.1f, 8.8f, 5.3f, 3.0f, 2.1f, 6.3f, 0.3f, 10.4f, 5.2f,
+    4.0f, 1.3f, 6.3f, 10.0f, 10.3f, 13.0f, 8.3f, 7.0f, 14.7f, 8.1f, 19.4f, 9.7f,
+    6.3f, 4.6f, 9.8f, 8.7f, 9.5f, 15.6f, 11.3f, 4.3f, 6.8f, 0.7f, 14.7f, 7.4f,
+    6.1f, 8.8f, 12.7f, 9.2f, 10.9f, 16.6f, 14.7f, -2.0f, 0.5f, -9.1f, 9.9f, 5.0f,
+    4.8f, 8.6f, 10.9f, 6.5f, 9.7f, 9.0f, 8.4f, -9.1f, -6.3f, -15.8f, 8.9f, 4.5f,
+    7.0f, 5.8f, 5.1f, 6.9f, 4.7f, 2.1f, 0.9f, -13.5f, -14.5f, -20.3f, -1.5f, -0.7f,
+    8.0f, 5.5f, 5.3f, 6.0f, 1.3f, -1.3f, -3.3f, -21.4f, -19.8f, -17.8f, -13.4f, -6.7f,
+    5.8f, 6.5f, -0.5f, -2.8f, -4.7f, -6.6f, -9.6f, -25.3f, -27.9f, -11.6f, -5.8f, -2.9f,
+    1.5f, 3.0f, -9.1f, -17.6f, -16.6f, -16.6f, -19.4f, -30.0f, -15.5f, -7.7f, -3.9f, -1.9f,
+    -1.3f, -13.6f, -30.0f, -30.0f, -24.1f, -20.9f, -25.1f, -12.6f, -6.3f, -3.1f, -1.6f, -0.8f,
+};
+/// The upright's table, m_voice.
+constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> UprightVoice = {
+    1.7f, 6.4f, -0.8f, -5.0f, -7.6f, -6.9f, -1.8f, -0.2f, -10.3f, -6.5f, 6.0f, 3.0f,
+    -8.4f, -1.9f, -5.9f, -5.5f, -3.8f, -5.7f, 2.6f, -1.8f, -5.2f, -6.6f, 9.0f, 4.5f,
+    -4.2f, 0.5f, 1.6f, 1.9f, 8.8f, 1.4f, 4.7f, -3.7f, -0.4f, -2.8f, 19.7f, 9.8f,
+    -4.1f, 4.8f, 5.7f, 5.5f, 8.5f, 5.9f, 6.5f, -2.5f, 2.7f, 1.6f, 24.0f, 16.0f,
+    6.7f, 3.3f, 5.4f, 5.5f, 5.9f, 2.4f, 11.1f, -3.9f, 2.2f, -4.9f, 24.0f, 14.9f,
+    11.3f, 4.8f, 9.4f, 5.2f, 4.5f, 6.4f, 10.9f, -4.8f, 3.8f, -6.5f, 24.0f, 12.4f,
+    4.8f, 5.7f, 6.4f, 1.9f, 7.0f, 9.4f, 4.6f, -11.2f, -7.3f, -15.5f, 15.1f, 7.6f,
+    11.7f, 2.6f, 0.5f, 5.8f, 1.5f, 3.3f, 6.2f, -15.3f, -14.2f, -19.1f, -4.2f, -2.1f,
+    6.2f, 3.6f, 0.0f, 2.7f, -2.9f, -2.8f, 0.9f, -24.5f, -18.8f, -17.8f, -12.6f, -6.3f,
+    2.6f, 2.0f, -0.2f, -2.3f, -0.1f, -6.0f, -10.0f, -29.8f, -27.2f, -17.5f, -8.7f, -4.4f,
+    3.7f, 3.7f, -5.5f, -10.8f, -10.2f, -12.9f, -22.2f, -30.0f, -24.1f, -12.1f, -6.0f, -3.0f,
+    6.7f, -4.1f, -27.5f, -29.2f, -19.7f, -16.8f, -27.7f, -15.3f, -7.7f, -3.8f, -1.9f, -1.0f,
+};
+/// The felt piano's table, m_voice.
+constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> SoftVoice = {
+    -3.0f, 8.9f, 5.2f, -0.9f, -7.0f, 3.0f, 3.3f, -4.5f, -4.3f, -15.2f, -0.9f, -0.4f,
+    6.3f, 3.1f, -0.7f, 0.9f, -4.4f, -3.5f, -4.8f, -11.2f, -12.7f, -22.1f, -4.3f, -2.2f,
+    8.4f, 2.7f, 5.4f, 4.9f, 0.5f, -4.1f, -7.9f, -17.3f, -15.2f, -23.8f, -5.6f, -2.8f,
+    1.0f, 6.1f, 5.0f, 3.2f, 1.6f, 0.4f, -4.5f, -11.8f, -10.9f, -15.8f, -8.2f, -4.1f,
+    8.0f, 5.3f, 2.0f, -4.4f, -2.0f, -1.8f, -3.4f, -13.7f, -15.1f, -10.5f, -5.2f, -2.6f,
+    14.7f, 7.9f, 2.4f, 0.2f, -2.9f, -0.6f, -5.6f, -20.6f, -15.2f, -7.6f, -3.8f, -1.9f,
+    13.2f, 6.3f, -0.7f, -3.2f, -6.2f, -1.9f, -11.0f, -30.0f, -15.0f, -7.5f, -3.8f, -1.9f,
+    18.6f, 0.7f, -1.3f, -4.1f, -10.6f, -12.0f, -17.9f, -25.7f, -12.9f, -6.4f, -3.2f, -1.6f,
+    11.4f, 6.4f, -0.7f, -7.2f, -9.4f, -10.7f, -12.4f, -6.2f, -3.1f, -1.6f, -0.8f, -0.4f,
+    8.0f, 8.8f, -4.6f, -13.3f, -13.5f, -10.4f, -5.1f, -2.6f, -1.3f, -0.6f, -0.3f, -0.1f,
+    10.8f, 9.5f, -10.9f, -17.3f, -21.4f, -10.7f, -5.4f, -2.7f, -1.4f, -0.7f, -0.3f, -0.2f,
+    12.2f, -15.8f, -14.4f, -19.0f, -9.5f, -4.8f, -2.4f, -1.2f, -0.6f, -0.3f, -0.1f, -0.1f,
+};
+// clang-format on
+
+}   // namespace
+
 PianoSpec voicedSpec( int instrument )
 {
     PianoSpec s;
     s.m_instrument = std::clamp( instrument, 0, PianoInstruments - 1 );
+    // What the four share (24.12.2026, PLAN "Das Piano, Teilton fuer Teilton"): the measured decay, the table for the
+    // spectrum, a room, the hammer's and the key's noise, a bass that is not all side.
+    s.m_lossModel = 2;
+    s.m_follow = 0.25f;
+    s.m_even = 0.85f;
+    s.m_tiltBass = s.m_tiltMid = s.m_tiltTreble = 0.0f;
+    s.m_boardLoss = 1.0f;
+    s.m_course = 0.4f;
+    s.m_narrow = 0.6f;
+    s.m_keyUp = 3.0f;
+    s.m_air = 0.17f;
+    s.m_airTime = 1.0f;
     if ( s.m_instrument == static_cast<int>( PianoInstrumentE::UPRIGHT ) )
     {
-        // Against Pianoteq's K2, U4 tall and U4 small: fit.py's mean total 16.71 with the voicing of 30.09.2026, 13.21.
-        s.m_felt = 0.9056f;
-        s.m_hardVelocity = 0.2325f;
+        // Against Pianoteq's K2, U4 tall and U4 small.
+        s.m_felt = 0.45f;
+        s.m_hardVelocity = 2.0f;
         s.m_coupling = 0.357f;
         s.m_radiation = 537.4f;
         s.m_radiationEnd = 4505.0f;
         s.m_voiceBass = 5.428f;
         s.m_voiceTreble = 1.209f;
-        s.m_damperRate = 9.151f;
-        s.m_damperLength = 0.2f;
-        s.m_knock = 146.4f;
-        s.m_bodyCorner = 50.9f;
+        s.m_damperRate = 14.0f;
+        s.m_knock = 60.0f;
         s.m_highBank = 2.659f;
-        s.m_boardLoss = 0.539f;
-        s.m_tiltBass = 0.6411f;
-        s.m_tiltMid = -0.3252f;
-        s.m_tiltTreble = 0.6958f;
-        s.m_partialLoss = 0.0f;
-        s.m_feltTreble = 1.0f;
-        s.m_gainDb = -0.9f;   // as loud as before over the 48 notes
+        s.m_burst = 2.0f;
+        s.m_law = { -1.598f, 0.642f, -2.469f, 1.894f, 0.888f, 0.146f, 1.213f, 2.051f, -2.294f, -0.84f, 1.024f };
+        s.m_gainDb = -2.9f;
+        s.m_voice = UprightVoice;
     }
     else if ( s.m_instrument == static_cast<int>( PianoInstrumentE::SOFT ) )
     {
-        // Against Felt I and II of the NY Steinway D and Felt I of the Bechstein, the Blüthner and the U4: 24.86 with the
-        // voicing of 30.09.2026, 14.36.
-        s.m_felt = 0.9658f;
-        s.m_hardVelocity = 0.005f;
+        // Against Felt I and II of the NY Steinway D and Felt I of the Bechstein, the Bluethner and the U4.
+        s.m_felt = 0.6f;
+        s.m_hardVelocity = 0.9f;
         s.m_coupling = 1.902f;
         s.m_radiation = 51.41f;
         s.m_radiationEnd = 4505.0f;
         s.m_voiceBass = 3.064f;
         s.m_voiceTreble = 5.22f;
-        s.m_damperRate = 5.158f;
-        s.m_damperLength = 0.2f;
-        s.m_knock = 131.2f;
-        s.m_bodyCorner = 50.9f;
+        s.m_damperRate = 12.0f;
+        s.m_knock = 50.0f;
         s.m_highBank = 0.9641f;
-        s.m_boardLoss = 0.539f;
-        s.m_tiltBass = 0.684f;
-        s.m_tiltMid = 0.4818f;
-        s.m_tiltTreble = 1.462f;
-        s.m_partialLoss = 5.539f;
         s.m_feltTreble = 1.459f;
-        s.m_gainDb = 17.3f;   // as loud as before over the 48 notes (the fit's felt swallows 17 dB)
+        s.m_burst = 2.0f;
+        s.m_law = { -2.571f, 0.552f, -2.77f, 2.38f, 1.158f, 0.376f, 0.798f, 1.933f, -2.94f, -1.249f, 1.272f };
+        s.m_gainDb = 7.3f;
+        s.m_voice = SoftVoice;
+    }
+    else
+    {
+        // Against seven grands: the Steinways D and B, Bechstein, Bluethner, Steingraeber, Petrof and Grotrian.
+        s.m_hardVelocity = 1.5f;
+        s.m_damperRate = 17.0f;
+        s.m_knock = 45.0f;
+        s.m_feltTreble = 0.8f;
+        s.m_burst = 3.0f;
+        s.m_law = { -1.977f, 0.61f, -1.845f, 1.591f, 0.778f, 0.158f, 0.454f, 2.591f, -2.0f, -1.155f, 1.349f };
+        s.m_gainDb = -1.6f;
+        s.m_voice = GrandVoice;
+        if ( s.m_instrument == static_cast<int>( PianoInstrumentE::BABY_GRAND ) ) s.m_gainDb = -0.9f;
     }
     return s;
 }

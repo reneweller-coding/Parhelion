@@ -8,6 +8,20 @@ note is a tone of the chord or at least a whole tone from it, so Dream House, wh
 pluck tune of their own, and the 303 plays a riff that stands. The presets were a cause as well: FM voices sounded a
 third and a ninth over every note, and two oscillators in unison stood up to 16 cents beside it. Both are corrected.
 
+**Hooks that keep their shape** (24.12.2026). A motif over the next chord is the same motif now, moved as a whole by a step
+or two, where it used to be drawn again tone by tone: in a phrase of Uplifting every second half bar has been heard before
+(one in four until now; in 471 transcribed trance melodies two in three). It stays within an octave more or less, walks more
+than it leaps, and closes its phrase the way the track closes: on the tonic, on the fifth, or open. Its rhythm is a track's
+own, and the chords turn through twelve loops where there were five.
+
+**Basses with a line of their own** (24.12.2026). Every track had one of three bass rhythms, all on the root. Now each draws
+its own: a rolling, galloping or off-beat figure with an octave or a fifth in it, a turn every fourth bar, a step into the
+next chord. Acid keeps the plain off-beat under the 303.
+
+**Drums of their own** (24.12.2026). Kick, clap and the open hat on the off-beat are the style; everything else was the same
+in every track as well. Now each has its own closed hat, shaker or conga (in two or three tones), tambourine and ride, with
+a turn in the fourth bar, a soft clap before the eighth, and toms that lead back into the groove.
+
 **Filters that move** (23.12.2026). Pluck, lead and arp open over a whole breakdown and buildup into the drop, sway while
 they are open, dive at the end of a phrase and snap back on the one; now and then a buildup wobbles faster and faster.
 The 303's long cutoff rides, cut short every eight bars until now, play to their end. The main drop colours its voices
@@ -20,7 +34,9 @@ relative of it, and the hook bends with it: the loop you know, seen from another
 **A better piano.** Its hammers are now Stulov's measured set (stiffness, exponent, hysteresis and mass key by key,
 the felt's hysteresis integrated exactly), and each instrument is voiced against several of Pianoteq's at once: the
 grand against eight concert grands (closer to every one of them), the upright against three uprights, Soft against
-five felt pianos.
+five felt pianos. Since 24.12.2026 partial by partial: every key's fundamental falls as its neighbours' do (some hardly
+fell, C sharp 3 had none), the hammer and the returning key are heard, and the instrument stands in a small room. All three
+are now closer to their references' mean than one of those is to the others.
 
 **256 DJ sets to begin with.** The Sets button in the header opens the browser on the factory's DJ sets and on your own
 `.parhset` files; the one taken is composed and plays. 200 keep one of the five styles all night -- every style through

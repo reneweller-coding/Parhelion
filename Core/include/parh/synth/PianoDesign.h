@@ -48,6 +48,7 @@
  * @author Rene Weller
  */
 #pragma once
+#include <array>
 #include <complex>
 #include <cstdint>
 #include <memory>
@@ -63,6 +64,11 @@ constexpr int PianoMainRegions = 12;   ///< of them on the long bridge, the rest
 constexpr int PianoLongModes = 6;      ///< longitudinal modes per key at most
 constexpr int PianoSymPartials = 16;   ///< partials of a sympathetically ringing string
 constexpr int PianoBassBreak = 45;     ///< the first plain-wire key (MIDI); wound strings under it
+
+constexpr int    PianoVoiceKeys = 12;                     ///< the keys of the voicing table (PianoSpec::m_voice)
+constexpr int    PianoVoicePartials = 12;                 ///< ... and its partials
+extern const int PianoVoiceKey[PianoVoiceKeys];           ///< their MIDI notes
+extern const int PianoVoicePartial[PianoVoicePartials];   ///< the partials' numbers
 
 /** @brief The instruments (piano.instrument). */
 enum class PianoInstrumentE : int
@@ -144,8 +150,38 @@ struct PianoSpec
     /// The strings' own loss: 0 Bank's b1 + b3 w^2; 1 a constant damping ratio, sigma = zeta w with zeta 5e-5 for a
     /// wound and 7.5e-5 for a plain string (Miranda Valiente, Squicciarini and Thompson, JASA 155(5), 2024, measured on
     /// strings lifted off the bridge; the bridge's coupling adds the rest, mostly in the low partials; Nacreous, 20.10.2026:
-    /// further from Pianoteq than 0).
+    /// further from Pianoteq than 0); 2 the measured law (24.12.2026, m_law): what a partial loses, before and after the
+    /// course has stopped moving together, follows its frequency and its key, and the board's own peaks and holes only
+    /// colour it (m_follow). With 0 and 1 they are all of it, and a fundamental that met no mode of the board fell by
+    /// 3 dB/s where grands fall by 13, a partial on one by 50 where they fall by 20.
     int m_lossModel = 0;
+    /// The law of m_lossModel 2, k octaves from C4, f in kHz: the aftersound's decay e^(l0 + l1 k) + e^l2 f^l3, the prompt
+    /// sound's that plus e^(l4 + l5 k) + e^l6 f^l7 (all 1/s), the aftersound's share of the power 1 / (1 + e^-x) with
+    /// x = l8 + l9 k + l10 log2 f. Fitted to the partials of seven grands (Tools/pianoref/law.py): 2.6 dB are left.
+    std::array<float, 11> m_law = { -1.106f, 0.422f, -1.937f, 1.722f,  0.200f, 0.354f,
+                                    -0.582f, 1.409f, -4.169f, -0.563f, 0.333f };
+    float m_follow = 0.5f;   ///< how far the prompt decay follows the bridge's mobility (m_lossModel 2): its power
+    /// How far a partial's level is evened out against the board's peaks and holes at its frequency (24.12.2026): 0 as the
+    /// board has them, 1 not at all; the knock and the free strings hear the board as it is.
+    float m_even = 0.0f;
+    /// The voicing table, dB on partial PianoVoicePartial[p] of key PianoVoiceKey[k] at [k * PianoVoicePartials + p], between
+    /// them over the keys and the partials' logarithm (24.12.2026): what a technician's needles do to each hammer.
+    std::array<float, PianoVoiceKeys * PianoVoicePartials> m_voice = {};
+    /// Factor on the unison width under the page's (24.12.2026): the fundamentals of the middle swelled by 1 dB and those of
+    /// the treble by 5, a grand's by 0.3 and 3.
+    float m_course = 1.0f;
+    /// The image of the low end (24.12.2026): 0 the board's own (its lowest modes stand against each other at the left and
+    /// the right listening point, so the bass was all side and no middle), 1 pulled together under 200 Hz and open from
+    /// 1.2 kHz on, as microphones a metre away hear it.
+    float m_narrow = 0.0f;
+    /// The hammer's own noise (24.12.2026): felt on steel and wood on wood, a burst of some 10 ms into the board where the
+    /// key meets it, duller for a soft blow; the grands had 5 to 9 dB more between the partials in the first 60 ms.
+    float m_burst = 0.0f;
+    float m_keyUp = 0.0f;   ///< the key coming back up: the same, softer and duller, when it is let go (24.12.2026)
+    /// The room the instrument stands in (24.12.2026): the lid's, the floor's and the walls' reflections as the reference
+    /// recordings have them, not a reverb: its level against the direct sound, and its decay by 60 dB in seconds.
+    float m_air = 0.0f;
+    float m_airTime = 0.8f;   ///< ... in seconds
     /// Una corda (Nacreous, 20.10.2026; Miranda Valiente, Squicciarini, Thompson, Norris and Hernandez, J. Phys.: Conf.
     /// Ser. 2909, 2024): the action shifted, the hammer strikes all but the last string of a course of two or three; the
     /// string left out rings along through the bridge -- no beating, a longer aftersound, fewer highs.
@@ -237,16 +273,18 @@ struct PianoKey
 /** @brief The soundboard: its low modes (driven at the region points) and the high bank. */
 struct PianoBoard
 {
-    PianoModes         m_modes;        ///< the board's low modes
-    std::vector<float> m_shape;        ///< [PianoRegions][padded]: the mode shapes at the region points
-    std::vector<float> m_micL;         ///< the shapes at the bass-side listening point
-    std::vector<float> m_micC;         ///< ... at the middle
-    std::vector<float> m_micR;         ///< ... at the treble side (over the reference angular frequency)
-    std::vector<float> m_accR;         ///< the acceleration's weights: real part
-    std::vector<float> m_accI;         ///< ... imaginary part (Re(acc z): radiated, and the sympathetic strings' drive)
-                                       ///< sympathetic strings' drive
-    std::vector<double> m_freq;        ///< per mode: its frequency, Hz
-    std::vector<double> m_loss;        ///< per mode: its loss factor
+    PianoModes         m_modes;     ///< the board's low modes
+    std::vector<float> m_shape;     ///< [PianoRegions][padded]: the mode shapes at the region points
+    std::vector<float> m_micL;      ///< the shapes at the bass-side listening point
+    std::vector<float> m_micC;      ///< ... at the middle
+    std::vector<float> m_micR;      ///< ... at the treble side (over the reference angular frequency)
+    std::vector<float> m_accR;      ///< the acceleration's weights: real part
+    std::vector<float> m_accI;      ///< ... imaginary part (Re(acc z): radiated, and the sympathetic strings' drive)
+                                    ///< sympathetic strings' drive
+    std::vector<double> m_freq;     ///< per mode: its frequency, Hz
+    std::vector<double> m_loss;     ///< per mode: its loss factor
+    std::vector<double> m_highHz;   ///< per resonator of the high bank: its frequency, Hz
+    double              m_highZeta = 0.05;   ///< their damping ratio
     std::vector<float>  m_keyShape;    ///< [PianoKeys][count]: the shapes at every key's bridge point (the admittance)
     PianoModes          m_high;        ///< the high bank (log-spaced, above the modes)
     std::vector<float>  m_highShape;   ///< [PianoRegions][padded]

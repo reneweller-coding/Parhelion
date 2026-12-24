@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -369,6 +370,20 @@ void measure()
     }
 }
 
+/**
+ * @brief Numbers from the text file @p path, separated by blanks (the fits of Tools/pianoref write them).
+ * @param[in]  path   the file
+ * @param[out] to     where they go; what the file has not stays as it is
+ * @param[in]  count  how many there are at most
+ */
+void readNumbers( const char *path, float *to, size_t count )
+{
+    std::ifstream in( path );
+    for ( size_t i = 0; i < count && in >> to[i]; ++i )
+    {
+    }
+}
+
 }   // namespace
 
 /**
@@ -465,6 +480,26 @@ int main( int argc, char **argv )
             tune.m_lossModel = std::atoi( argv[++i] );
         else if ( !std::strcmp( argv[i], "--una-corda" ) && i + 1 < argc )
             tune.m_unaCorda = std::atoi( argv[++i] ) != 0;
+        else if ( !std::strcmp( argv[i], "--narrow" ) && i + 1 < argc )
+            tune.m_narrow = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--burst" ) && i + 1 < argc )
+            tune.m_burst = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--key-up" ) && i + 1 < argc )
+            tune.m_keyUp = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--air" ) && i + 1 < argc )
+            tune.m_air = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--air-time" ) && i + 1 < argc )
+            tune.m_airTime = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--course" ) && i + 1 < argc )
+            tune.m_course = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--even" ) && i + 1 < argc )
+            tune.m_even = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--follow" ) && i + 1 < argc )
+            tune.m_follow = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--law" ) && i + 1 < argc )
+            readNumbers( argv[++i], tune.m_law.data(), tune.m_law.size() );
+        else if ( !std::strcmp( argv[i], "--voice" ) && i + 1 < argc )
+            readNumbers( argv[++i], tune.m_voice.data(), tune.m_voice.size() );
     }
     if ( doInfo ) info( instrument );
     if ( doMeasure ) measure();

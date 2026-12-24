@@ -37,6 +37,13 @@ const int MajorDegrees[Progressions][4] = {
     { 3, 4, 0, 0 },   // IV-V-I
     { 0, 5, 3, 4 },   // I-vi-IV-V
     { 5, 3, 4, 2 },   // vi-IV-V-iii
+    { 5, 5, 3, 3 },   // vi-IV, two steps each
+    { 5, 5, 3, 4 },   // vi-vi-IV-V
+    { 5, 2, 3, 1 },   // vi-iii-IV-ii
+    { 5, 0, 4, 3 },   // vi-I-V-IV
+    { 3, 4, 5, 0 },   // IV-V-vi-I
+    { 5, 4, 1, 3 },   // vi-V-ii-IV
+    { 1, 3, 5, 4 },   // ii-IV-vi-V
 };
 
 /** @brief A loop's other pass: which of its four chords changes, and into which degree (minor, major). */
@@ -56,6 +63,13 @@ const Turn Turns[Progressions] = {
     { 0, 3, 1 },   // iv-VII-i; ii-V-I
     { 1, 2, 2 },   // i-III-VI-VII; I-iii-IV-V
     { 1, 3, 1 },   // i-iv-VII-v; vi-ii-V-iii
+    { 3, 6, 4 },   // i-i-VI-VII; vi-vi-IV-V
+    { 1, 2, 0 },   // i-III-VI-VII; vi-I-IV-V
+    { 3, 6, 4 },   // i-v-VI-VII; vi-iii-IV-V
+    { 3, 3, 1 },   // i-III-VII-iv; vi-I-V-ii
+    { 3, 4, 2 },   // VI-VII-i-v; IV-V-vi-iii
+    { 2, 2, 0 },   // i-VII-III-VI; vi-V-I-IV
+    { 3, 4, 2 },   // iv-VI-i-v; ii-IV-vi-iii
 };
 
 }   // namespace

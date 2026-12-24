@@ -10,6 +10,7 @@
 #include "parh/Presets.h"
 #include "parh/synth/Sfx.h"
 #include <algorithm>
+#include <bitset>
 #include <cmath>
 #include <functional>
 
@@ -224,6 +225,164 @@ void writeFilterRuns( Score &sc, const Plan &plan, const ParamStore &p, uint64_t
     }
 }
 
+/**
+ * @brief What a track's drums play in every bar (24.12.2026): the kick, the clap on two and four are the style's, everything
+ *        else is the track's own. A mask holds a bar's sixteen steps, bit 0 its first; the second of each pair is the last bar
+ *        of every four. Until now all tracks shared one conga, one tambourine and one ride and had one of two hats; of
+ *        sixteen of fifty trance drum kits fifteen have a closed hat of their own and thirteen a percussion of their own.
+ */
+struct DrumKit
+{
+    uint16_t m_closed[2] = {};       ///< the closed hat
+    uint16_t m_open[2] = {};         ///< the open hat
+    uint16_t m_ride = 0;             ///< the ride
+    uint16_t m_shaker[2] = {};       ///< the shaker, where it plays instead of the conga
+    uint16_t m_conga[2] = {};        ///< the conga
+    uint16_t m_tamb = 0;             ///< the tambourine
+    uint16_t m_ghostClap = 0;        ///< soft claps in the last bar of eight, before the one
+    int      m_congaTone[16] = {};   ///< the conga's tones, semitones about its own
+    bool     m_tomFill = false;      ///< whether a tom leads back into a groove
+};
+
+/**
+ * @brief A drum's bar: a cell of four, eight or sixteen steps drawn step by step, repeated over the bar.
+ * @param[in,out] r       the random stream
+ * @param[in]     chance  the chance of each step of a beat
+ * @param[in]     beat    how often the cell is one beat long
+ * @param[in]     half    how often it is half a bar
+ * @param[in]     least   the fewest strokes of a bar
+ * @param[in]     most    the most
+ * @return the mask
+ */
+uint16_t drawBar( Rng &r, const float ( &chance )[4], float beat, float half, int least, int most )
+{
+    const float u = r.uniform();
+    const int   cell = u < beat ? 4 : ( u < beat + half ? 8 : 16 );
+    unsigned    mask = 0;
+    for ( int tries = 0; tries < 24; ++tries )
+    {
+        mask = 0;
+        for ( int i = 0; i < cell; ++i )
+            if ( r.uniform() < chance[i % 4] )
+                for ( int k = i; k < 16; k += cell ) mask |= 1u << k;
+        const int n = static_cast<int>( std::bitset<16>( mask ).count() );
+        if ( n >= least && n <= most ) break;
+    }
+    return static_cast<uint16_t>( mask );
+}
+
+/**
+ * @brief The drums of a track.
+ * @param[in] seed    the seed
+ * @param[in] hats16  whether the closed hat runs in sixteenths (else it is a sparse one)
+ * @return the kit
+ */
+DrumKit drawDrumKit( uint64_t seed, bool hats16 )
+{
+    Rng     r;
+    DrumKit k;
+    r.seed( seed );
+    // The closed hat: the running sixteenths in one track of four of those that have them, else a figure of its own that
+    // leaves the kick alone mostly. The kits strike 16 % of the kicks and about half of every other sixteenth.
+    static const float Dense[4] = { 0.35f, 0.75f, 0.6f, 0.8f }, Sparse[4] = { 0.15f, 0.45f, 0.5f, 0.5f };
+    k.m_closed[0] = hats16 ? ( r.uniform() < 0.25f ? uint16_t{ 0xFFFF } : drawBar( r, Dense, 0.4f, 0.35f, 7, 15 ) )
+                           : drawBar( r, Sparse, 0.35f, 0.35f, 3, 8 );
+    // The open hat has the off-beat, that is the style; in one track of three one stroke moves or is added.
+    k.m_open[0] = 0x4444;
+    if ( r.uniform() < 0.35f )
+    {
+        static const uint16_t Others[5] = { 0xC444, 0x4C44, 0x8444, 0x4044, 0x4C4C };
+        k.m_open[0] = Others[r.below( 5 )];
+    }
+    static const uint16_t Rides[4] = { 0x5555, 0x4444, 0x1111, 0xD5D5 };
+    k.m_ride = Rides[r.uniform() < 0.45f ? 0 : 1 + r.below( 3 )];
+    static const uint16_t Shakers[5] = { 0xFFFF, 0xEEEE, 0xDDDD, 0x7777, 0xDFDD };
+    k.m_shaker[0] = Shakers[r.below( 5 )];
+    static const uint16_t Tambs[5] = { 0x4444, 0x1010, 0xAAAA, 0x4848, 0xC444 };
+    k.m_tamb = Tambs[r.uniform() < 0.35f ? 0 : 1 + r.below( 4 )];
+    // The conga: two to six strokes, more of them after the second beat, in two or three tones.
+    static const float Hand[4] = { 0.15f, 0.25f, 0.4f, 0.35f };
+    k.m_conga[0] = drawBar( r, Hand, 0.0f, 0.45f, 2, 6 );
+    static const int Tones[3] = { 0, -5, 3 };
+    const int        tones = 2 + r.below( 2 );
+    for ( int &t : k.m_congaTone ) t = Tones[r.below( tones )];
+    // The last bar of four: a stroke or two more or fewer towards the next one, in every third to second track.
+    const auto turned = [&r]( uint16_t mask, float chance )
+    {
+        if ( r.uniform() >= chance ) return mask;
+        unsigned m = mask;
+        for ( int n = 0; n < 2; ++n ) m ^= 1u << ( 9 + r.below( 7 ) );
+        return static_cast<uint16_t>( m );
+    };
+    k.m_closed[1] = turned( k.m_closed[0], 0.3f );
+    k.m_open[1] = r.uniform() < 0.25f ? static_cast<uint16_t>( k.m_open[0] ^ 0x8000 ) : k.m_open[0];
+    k.m_shaker[1] = turned( k.m_shaker[0], 0.3f );
+    k.m_conga[1] = turned( k.m_conga[0], 0.45f );
+    if ( r.uniform() < 0.45f )
+    {
+        static const uint16_t Ghosts[4] = { 0x8000, 0x4000, 0xA000, 0x0800 };
+        k.m_ghostClap = Ghosts[r.below( 4 )];
+    }
+    k.m_tomFill = r.uniform() < 0.5f;
+    return k;
+}
+
+/** @brief A track's bass figure (24.12.2026): which sixteenths play, on which tone, and how every fourth bar ends. */
+struct BassLine
+{
+    uint16_t m_mask = 0xEEEE;     ///< the bar's sixteenths, bit 0 the downbeat
+    uint16_t m_ending = 0xEEEE;   ///< ... in every fourth bar
+    int      m_tone[8] = {};      ///< per sixteenth of two beats: 0 the root, 1 its octave, 2 the chord's fifth
+    bool     m_pickup = false;    ///< the fourth bar's last note is the next chord's root
+};
+
+/**
+ * @brief Draws the track's bass figure.
+ *
+ * Until 24.12.2026 a track played its pattern on the root alone, the same in every bar: three rhythms among sixteen
+ * tracks and no octave. 106 bass lines of trance packs have seven, 17 % of their moves are octaves, and one bar in ten
+ * leaves the figure (work with Tools/melodycheck.py's material). The pattern stays what the planner drew; the figure
+ * says how it is played.
+ * @param[in] pattern  the planner's pattern
+ * @param[in] seed     the seed
+ * @return the figure
+ */
+BassLine drawBassLine( BassPatternE pattern, uint64_t seed )
+{
+    Rng r;
+    r.seed( seed );
+    BassLine l;
+    if ( pattern == BassPatternE::ACID )
+    {   // the 303 carries the figure, the bass its off-beat
+        l.m_mask = l.m_ending = 0x4444;
+        return l;
+    }
+    // The rhythm: the plain pattern for most, else one beat of the bar that leans the other way.
+    static const uint16_t Rolling[5] = { 0xEEEE, 0xCEEE, 0xEECE, 0xEAEE,
+                                         0x4A4A };                           // .xxx; ..xx at 4, at 2; .x.x; syncopated
+    static const uint16_t Gallop[4] = { 0xCCCC, 0xECCC, 0xCCEC, 0xACCC };    // ..xx; .xxx at 4, at 2; .x.x at 4
+    static const uint16_t Offbeat[4] = { 0x4444, 0xC444, 0xA444, 0xC4C4 };   // ..x.; ..xx at 4; .x.x at 4; at 2 and 4
+    static const float    Five[5] = { 0.6f, 0.13f, 0.1f, 0.07f, 0.1f }, Four[4] = { 0.5f, 0.2f, 0.15f, 0.15f };
+    if ( pattern == BassPatternE::ROLLING )
+        l.m_mask = Rolling[drawWeighted( Five, 5, r.uniform() )];
+    else if ( pattern == BassPatternE::GALLOP )
+        l.m_mask = Gallop[drawWeighted( Four, 4, r.uniform() )];
+    else
+        l.m_mask = Offbeat[drawWeighted( Four, 4, r.uniform() )];
+    // The ending: the last beat filled or thinned.
+    static const uint16_t Last[4] = { 0xE000, 0xC000, 0xA000, 0x4000 };
+    l.m_ending = r.uniform() < 0.6f ? static_cast<uint16_t>( ( l.m_mask & 0x0FFFu ) | Last[r.below( 4 )] ) : l.m_mask;
+    l.m_pickup = ( l.m_ending & 0x8000u ) != 0 && r.uniform() < 0.4f;
+    // The tones, the off-beat always the root: the sub plays it there.
+    static const int Tones[7][8] = { { 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 1, 0, 0, 0, 1 }, { 0, 1, 0, 0, 0, 1, 0, 0 },
+                                     { 0, 1, 0, 1, 0, 1, 0, 1 }, { 0, 0, 0, 0, 0, 0, 0, 1 }, { 0, 0, 0, 2, 0, 0, 0, 1 },
+                                     { 0, 0, 0, 0, 0, 0, 0, 2 } };
+    static const float ToneWeights[7] = { 0.34f, 0.16f, 0.08f, 0.08f, 0.18f, 0.08f, 0.08f };
+    const int          t = drawWeighted( ToneWeights, 7, r.uniform() );
+    std::copy( std::begin( Tones[t] ), std::end( Tones[t] ), l.m_tone );
+    return l;
+}
+
 }   // namespace
 
 Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req, const Curation *cur,
@@ -287,8 +446,9 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     // ------------------------------------------------------------------------------------------ drums
     Rng dr;
     dr.seed( stream( "drums" ) );
-    const bool hats16 = dr.uniform() < prof.m_hats16;
-    const bool shakerLoop = dr.uniform() < prof.m_shaker;
+    const bool    hats16 = dr.uniform() < prof.m_hats16;
+    const bool    shakerLoop = dr.uniform() < prof.m_shaker;
+    const DrumKit kit = drawDrumKit( mixSeed( stream( "drums" ), 0x4B4954ull ), hats16 );   // "KIT"
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         const double      b0 = 4.0 * bar;
@@ -296,39 +456,43 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         const LayerStateE ch = plan.at( bar, LayerE::CLOSED_HAT ), oh = plan.at( bar, LayerE::OPEN_HAT );
         const int         sec = plan.sectionAt( bar );
         const SectionKindE kind = sec >= 0 ? plan.m_sections[static_cast<size_t>( sec )].m_kind : SectionKindE::GROOVE;
+        const int          turn = bar % 4 == 3 ? 1 : 0;   // the last bar of four
+        const auto         strikes = []( uint16_t mask, int step ) { return ( ( mask >> step ) & 1u ) != 0; };
         for ( int q = 0; q < 4; ++q )
         {
             if ( !plan.m_beatless ) note( b0 + q, 0.25, PartE::GHOST, 36, 1.0f );
             if ( kick ) note( b0 + q, 0.25, PartE::KICK, 36, 1.0f );
             if ( plan.at( bar, LayerE::CLAP ) == LayerStateE::ON && ( q == 1 || q == 3 ) )
                 note( b0 + q, 0.25, Clap, 39, 0.9f );
-            if ( plan.at( bar, LayerE::RIDE ) == LayerStateE::ON )
+            for ( int s = 0; s < 4; ++s )
             {
-                note( b0 + q, 0.25, Ride, 51, 0.65f );
-                note( b0 + q + 0.5, 0.25, Ride, 51, 0.5f );
-            }
-            if ( oh != LayerStateE::OFF ) note( b0 + q + 0.5, 0.25, Oh, 46, 0.85f );
-            if ( ch != LayerStateE::OFF )
-            {
-                static const float Acc16[4] = { 0.55f, 0.35f, 0.8f, 0.4f };
-                for ( int s = 0; s < ( hats16 ? 4 : 2 ); ++s )
-                {
-                    const int step = hats16 ? s : 2 * s;
-                    if ( step == 2 && oh != LayerStateE::OFF ) continue;   // the open hat has the off-beat
-                    note( b0 + q + 0.25 * step, 0.1, Ch, 42, hats16 ? Acc16[step] : ( step == 0 ? 0.5f : 0.8f ) );
-                }
+                static const float Acc[4] = { 0.55f, 0.42f, 0.8f, 0.48f };
+                const int          step = q * 4 + s;
+                const double       at = b0 + 0.25 * step;
+                if ( plan.at( bar, LayerE::CLAP ) == LayerStateE::ON && bar % 8 == 7 &&
+                     strikes( kit.m_ghostClap, step ) )
+                    note( at, 0.1, Clap, 39, 0.4f );
+                if ( plan.at( bar, LayerE::RIDE ) == LayerStateE::ON && strikes( kit.m_ride, step ) )
+                    note( at, 0.25, Ride, 51, s == 0 ? 0.65f : 0.5f );
+                const bool open = oh != LayerStateE::OFF && strikes( kit.m_open[turn], step );
+                if ( open ) note( at, 0.25, Oh, 46, s == 2 ? 0.85f : 0.6f );
+                if ( ch != LayerStateE::OFF && !open && strikes( kit.m_closed[turn], step ) )
+                    note( at, 0.1, Ch, 42, Acc[s] );   // never both hats at once: the closed one chokes the open one
             }
             if ( plan.at( bar, LayerE::PERC ) == LayerStateE::ON && kind != SectionKindE::BUILD )
             {
-                if ( shakerLoop )
-                    for ( int s = 0; s < 4; ++s ) note( b0 + q + 0.25 * s, 0.1, Shaker, 70, s == 2 ? 0.7f : 0.4f );
-                else
+                for ( int s = 0; s < 4; ++s )
                 {
-                    static const int CongaSteps[16] = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0 };
-                    for ( int s = 0; s < 4; ++s )
-                        if ( CongaSteps[q * 4 + s] )
-                            note( b0 + q + 0.25 * s, 0.2, Conga, 63, 0.5f + 0.2f * ( s == 0 ) );
-                    note( b0 + q + 0.5, 0.2, Tamb, 54, 0.45f );
+                    const int    step = q * 4 + s;
+                    const double at = b0 + 0.25 * step;
+                    if ( shakerLoop )
+                    {
+                        if ( strikes( kit.m_shaker[turn], step ) ) note( at, 0.1, Shaker, 70, s == 2 ? 0.7f : 0.4f );
+                        continue;
+                    }
+                    if ( strikes( kit.m_conga[turn], step ) )
+                        note( at, 0.2, Conga, 63, 0.5f + 0.2f * ( s == 0 ), kit.m_congaTone[step] );
+                    if ( strikes( kit.m_tamb, step ) ) note( at, 0.2, Tamb, 54, s == 2 ? 0.45f : 0.38f );
                 }
             }
         }
@@ -359,12 +523,33 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             }
         }
     }
-    (void)Tom;
+    // The toms (24.12.2026; until then the lane was there and nobody played it): down four tones into a groove after a
+    // break, and in a long groove or drop on the last beat of every sixteen bars.
+    if ( kit.m_tomFill && !plan.m_beatless )
+        for ( size_t si = 0; si < plan.m_sections.size(); ++si )
+        {
+            const Section &s = plan.m_sections[si];
+            const int      from = static_cast<int>( s.m_beat / 4.0 ),
+                           end = static_cast<int>( ( s.m_beat + s.m_length ) / 4.0 );
+            const bool     intoGroove = si + 1 < plan.m_sections.size() && s.m_kind == SectionKindE::BREAK &&
+                                        plan.m_sections[si + 1].m_kind == SectionKindE::GROOVE;
+            const auto     fill = [&]( int bar, int steps )
+            {
+                static const int Down[4] = { 7, 3, 0, -5 };
+                for ( int k = 0; k < steps; ++k )
+                    note( 4.0 * bar + 4.0 - 0.25 * ( steps - k ), 0.2, Tom, 45, 0.55f + 0.06f * static_cast<float>( k ),
+                          Down[k * 4 / steps] );
+            };
+            if ( intoGroove ) fill( end - 1, 8 );
+            if ( s.m_kind == SectionKindE::GROOVE || s.m_kind == SectionKindE::DROP )
+                for ( int bar = from + 15; bar < end - 1; bar += 16 ) fill( bar, 4 );
+        }
 
     // ------------------------------------------------------------------------------------------ bass
     const BassPatternE bassPat =
         static_cast<BassPatternE>( plan.m_bassPattern );   // the planner's (`bass`), which cast the 303
     writeAcid( mc, stream( "acid" ) );
+    const BassLine line = drawBassLine( bassPat, mixSeed( stream( "bass" ), 0x4C494E45ull ) );
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         const double b0 = 4.0 * bar;
@@ -372,6 +557,23 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         const int    sub = atOrAbove( rootPc, 28 ), mid = sub + 12;
         const bool   subOn = plan.at( bar, LayerE::SUB ) != LayerStateE::OFF;
         const bool   bassOn = plan.at( bar, LayerE::BASS ) != LayerStateE::OFF;
+        // Beat q of the track's own bass figure (drawBassLine): its sixteenths, each on the root, the octave or the
+        // chord's fifth; the fourth bar has its own ending, whose last note may already be the next chord's root.
+        auto figure = [&]( int at, int q, int root, double length )
+        {
+            const bool     ending = at % 4 == 3;
+            const uint16_t mask = ending ? line.m_ending : line.m_mask;
+            const int      fifth = ( ( harm.pc( at, 2 ) - harm.pc( at, 0 ) ) % 12 + 12 ) % 12;
+            for ( int s = 0; s < 4; ++s )
+            {
+                if ( ( ( mask >> ( 4 * q + s ) ) & 1u ) == 0 ) continue;
+                const int tone = line.m_tone[4 * ( q % 2 ) + s];
+                int       pitch = root + ( tone == 1 ? 12 : ( tone == 2 ? fifth : 0 ) );
+                if ( ending && line.m_pickup && q == 3 && s == 3 && at + 1 < plan.m_bars )
+                    pitch = atOrAbove( harm.pc( at + 1, 0 ), 28 ) + 12;
+                note( 4.0 * at + q + 0.25 * s, length, PartE::BASS, pitch, s == 2 ? 0.95f : 0.8f );
+            }
+        };
         for ( int q = 0; q < 4; ++q )
         {
             const double beat = b0 + q;
@@ -380,21 +582,12 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             case BassPatternE::OFFBEAT:
             case BassPatternE::ACID:
                 if ( subOn ) note( beat + 0.5, 0.22, PartE::SUB, sub, 1.0f );
-                if ( bassOn ) note( beat + 0.5, 0.22, PartE::BASS, mid, 0.9f );
+                if ( bassOn ) figure( bar, q, mid, 0.22 );
                 break;
             case BassPatternE::ROLLING:
-                if ( subOn ) note( beat + 0.5, 0.22, PartE::SUB, sub, 1.0f );
-                if ( bassOn )
-                    for ( int s = 1; s < 4; ++s )
-                        note( beat + 0.25 * s, 0.18, PartE::BASS, mid, s == 2 ? 0.95f : 0.8f );
-                break;
             case BassPatternE::GALLOP:
                 if ( subOn ) note( beat + 0.5, 0.22, PartE::SUB, sub, 1.0f );
-                if ( bassOn )
-                {
-                    note( beat + 0.5, 0.18, PartE::BASS, mid, 0.9f );
-                    note( beat + 0.75, 0.18, PartE::BASS, mid, 0.8f );
-                }
+                if ( bassOn ) figure( bar, q, mid, 0.18 );
                 break;
             case BassPatternE::WALKING:
             {
