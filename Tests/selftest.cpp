@@ -1567,7 +1567,7 @@ void testPiano()
                fmt( "%s: every key as loud as its neighbours", PianoInstrumentNames[ins] ).c_str(),
                fmt( "%.1f dB from the line, %.1f dB between two keys at the most", rms, step ) );
     }
-    // ... and yet no two keys ring out alike (24.12.2026, PianoSpec::m_scatter): from C4 on three grands' stand 1
+    // ... and yet no two keys ring out alike (24.12.2026, PianoSpec::m_scatter): from C4 on three Pianoteq grands' stand 1
     // to 4 dB from their neighbours' fall over a second and a half, ours stood 0.7.
     {
         std::vector<double> fall;

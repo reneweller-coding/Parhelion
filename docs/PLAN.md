@@ -29,7 +29,9 @@ Nutzer: „Schau dir bitte auch nochmal das Physically-based Piano an und versuc
 so dass wir mindestens auf Pianoteq-Niveau sind!“ Bis hierher gab `compare.py` jedem Ton eine Zahl je Eigenschaft. Jetzt wird
 jeder Teilton verfolgt (`Tools/pianoref/partials.py`: 48 Töne, je 24 Teiltöne, vier Fenster), dazu alles, was kein Teilton ist
 (`touch.py`: Rauschen, Breite, Anfang, Ende), und eine chromatische Reihe C2 bis C7: gleichmäßig von Taste zu Taste. Der
-Maßstab ist nicht null, sondern wie weit ein echter Flügel von den anderen liegt.
+Maßstab ist nicht null, sondern wie weit eines der Vorbilder von den anderen liegt. Die Vorbilder sind durchweg Pianoteqs
+Modelle (Steinway D und B, Bechstein, dazu Klaviere und Filz), selbst gerendert; Aufnahmen echter Flügel lagen nicht vor.
+„Flügel“ heißt in diesem Abschnitt deshalb immer: ein Flügel von Pianoteq.
 - **Der Grundton fiel je nach Taste anders.** Die Kopplung an den Boden allein ließ ihn um 1 dB in der ersten Sekunde fallen,
   wo er kein Mode traf, und um 20, wo er einen traf; Flügel fallen dort gleichmäßig um 10 bis 17 dB. Neu ist ein gemessenes
   Gesetz (`m_lossModel` 2, `m_law`): zwei Abklingraten und der Anteil des Nachklangs über Taste und Frequenz; der Boden färbt es
@@ -48,7 +50,7 @@ Maßstab ist nicht null, sondern wie weit ein echter Flügel von den anderen lie
   8,8 → 4,9 dB (7,0), 7,1 → 4,3; *Soft* gegen fünf Filzklaviere 6,9 → 3,4 dB (7,2), 39 → 3,4 (seine Teiltöne verklangen um 30 bis
   50 dB zu schnell: der Wurzelverlust 5,5). Von Taste zu Taste springt der Grundton um 1,1 bis 2,9 dB (drei Flügel 1,2 bis 2,8,
   vorher bis 7 und drei Töne ohne Grundton), er fällt je Oktave ab C2 um 11, 12, 16 und 24 dB in der ersten Sekunde (Flügel
-  9 bis 14, 9 bis 14, 14 bis 19, 25 bis 26). Näher am Mittel als ein echter Flügel heißt nicht besser als einer: es heißt, dass die
+  9 bis 14, 9 bis 14, 14 bis 19, 25 bis 26). Näher am Mittel als ein einzelnes Vorbild heißt nicht besser als eines: es heißt, dass die
   Messung keinen Unterschied der Art mehr findet, nur noch einen der Person. Gehört hat es noch niemand.
 - **Taste für Taste** (`m_key`, `Tools/pianoref/evenkeys.py`): Die Tabelle hat zwölf Tasten; dazwischen stand eine Taste bis zu
   6,8 dB (Baby Grand 8,9) neben der nächsten, im Mittel 3,4 dB neben der Linie der Referenzen, im Diskant 4,8, wo ein
