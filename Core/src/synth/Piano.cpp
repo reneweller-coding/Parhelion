@@ -21,7 +21,17 @@ constexpr float  QuietForce = 2e-5f;             ///< N: a voice whose bridge fo
 constexpr int    QuietBlocks = 24;               ///< blocks under QuietForce before a voice is freed
 constexpr float  SymQuiet = 2e-7f;               ///< N: a sympathetic string under this stops when its damper is down
 constexpr float  BrightOver = 0.375f;            ///< of PianoSpec::m_colour, for a blow over 0.75
-constexpr float  LongCoupling = 0.08f;   ///< the longitudinal force's share in the bridge's vertical (the downbearing)
+constexpr float  BrightOverTreble = 0.7f;        ///< ... in the treble
+constexpr double HammerRange = 2.6;              ///< the hammer's speed over the velocity: 0.4 e^(2.6 v) m/s
+/// The treble (24.12.2026): from TrebleFull on the hammer touches the string as long for a soft blow as for a hard one.
+/// Felt that softens with the blow (PianoSpec::m_hardVelocity) held it there up to 3.5 times as long, several periods of a
+/// short string: the pulse put its own note out, and C8 struck softly stood 49 dB under a firm blow, a grand's 12.
+constexpr float TrebleFrom = 70.0f;   ///< up to this MIDI note the felt alone decides
+constexpr float TrebleFull = 77.0f;   ///< from this one on the contact is as long at every blow
+/// The treble's level over the blow: under and over 0.75 it falls so many dB per velocity squared below the hammer's speed.
+/// One law for seven grands, three uprights and three felt pianos: -17, -12.5, -8, -4.5, 0, +4 dB at 24, 40, 56, 72, 96, 124.
+constexpr float TrebleBend = 15.0f;
+constexpr float LongCoupling = 0.08f;   ///< the longitudinal force's share in the bridge's vertical (the downbearing)
 /**
  * The sympathetic strings' drive. The one-way coupling (Bank 2010) has no reaction of the ringing strings on the
  * bridge, so where a partial of theirs meets one of the played note's exactly (the octaves and fifths of a stretched
@@ -29,9 +39,8 @@ constexpr float  LongCoupling = 0.08f;   ///< the longitudinal force's share in 
  * The drive is scaled down to where that bound puts them -- together about 12 dB under the note once it is released
  * with the pedal down (measured, testPiano) -- and piano.sympathetic scales it from there. 30.09.2026: 0.03 -> 0.017, since
  * the voicing against Pianoteq (PianoDesign.h) lets the board ring longer and knocks it a hundred times harder, and the
- * free strings listen to the board: at 0.03 they rang 4 dB under the note.
+ * free strings listen to the board: at 0.03 they rang 4 dB under the note. 24.12.2026: PianoSpec::m_symDrive, m_symHigh.
  */
-constexpr float SymDrive = 0.017f;
 
 /**
  * @brief The damper's contact for a released key at pedal @p p (0 up .. 1 down; the middle is the half pedal).
@@ -399,24 +408,30 @@ void Piano::startVoice( Voice &v, int key, float velocity, double late )
     }
     v.m_key = key;
     v.m_bend = 0.0;
-    // The felt stiffens with the blow (PianoSpec::hardVelocity): soft for a pianissimo, hard for a fortissimo.
-    v.m_velHard =
+    // The felt stiffens with the blow (PianoSpec::hardVelocity): soft for a pianissimo, hard for a fortissimo. In the treble
+    // as much as keeps the contact's length: a force of u^p scaled by the speed's (p - 1)-th power is the same pulse.
+    const float under = 0.75f - velocity;
+    const float treble =
+        clampv( ( static_cast<float>( key + PianoLowKey ) - TrebleFrom ) / ( TrebleFull - TrebleFrom ), 0.0f, 1.0f );
+    const float felt =
         m_spec.m_hardVelocity != 0.0f ? std::pow( std::max( velocity, 0.02f ) / 0.75f, m_spec.m_hardVelocity ) : 1.0f;
+    const float steady = static_cast<float>( std::exp( ( k.m_hammerP - 1.0 ) * HammerRange * under ) );
+    v.m_velHard = std::pow( felt, 1.0f - treble ) * std::pow( steady, treble );
     v.m_hardMul = v.m_velHard;
     v.m_modGain = 1.0f;
-    v.m_touchTo = dbToGain( m_spec.m_touchTreble * clampv( ( key + PianoLowKey - 72 ) / 12.0f, 0.0f, 1.0f ) *
-                            ( 0.75f - velocity ) );
+    v.m_touchTo = dbToGain( -TrebleBend * treble * under * under );
     if ( fresh ) v.m_touch = v.m_touchTo;
-    // The blow's colour: the partials over the fundamental (PianoSpec::m_colour), straight between the table's keys.
+    // The blow's colour: the partials over the fundamental (PianoSpec::m_colour), straight between the table's keys and on
+    // over the last.
     int at = 0;
     while ( at < PianoVoiceKeys - 2 && key + PianoLowKey >= PianoVoiceKey[at + 1] ) ++at;
     const float  between = clampv( static_cast<float>( key + PianoLowKey - PianoVoiceKey[at] ) /
                                        static_cast<float>( PianoVoiceKey[at + 1] - PianoVoiceKey[at] ),
-                                   0.0f, 1.0f );
+                                   0.0f, 2.0f );
     const size_t lower = static_cast<size_t>( at );
     const float  colour = m_spec.m_colour[lower] + between * ( m_spec.m_colour[lower + 1] - m_spec.m_colour[lower] );
-    const float  under = 0.75f - velocity;
-    const float  over = dbToGain( -colour * ( under > 0.0f ? under : BrightOver * under ) );
+    const float  part = under > 0.0f ? 1.0f : BrightOver + treble * ( BrightOverTreble - BrightOver );
+    const float  over = dbToGain( -colour * part * under );
     const double first =
         3.0 * PiD * k.m_f0 / m_sampleRate;   // between the fundamental and the second, radians a sample
     for ( size_t m = 0; m < k.m_br.size(); ++m )
@@ -437,7 +452,7 @@ void Piano::startVoice( Voice &v, int key, float velocity, double late )
     for ( int m = 0; m < k.m_modes.m_count; ++m )
         ys += static_cast<double>( k.m_hr[static_cast<size_t>( m )] ) * v.m_zr[static_cast<size_t>( m )] -
               static_cast<double>( k.m_hi[static_cast<size_t>( m )] ) * v.m_zi[static_cast<size_t>( m )];
-    const double v0 = 0.4 * std::exp( 2.6 * velocity );
+    const double v0 = 0.4 * std::exp( HammerRange * velocity );
     v.m_yh = ys + v0 * late / m_sampleRate;
     v.m_vh = v0;
     v.m_hyst = 0.0;
@@ -651,9 +666,11 @@ void Piano::boardBlock( BoardState &s, const float ( *region )[MaxBlock], float 
                       Gi = loadLanes<VT>( &b.m_high.m_gi[static_cast<size_t>( m )] );
             const VT  Hl = loadLanes<VT>( &b.m_highL[static_cast<size_t>( m )] ),
                       Hr = loadLanes<VT>( &b.m_highR[static_cast<size_t>( m )] );
-            VT        S[PianoRegions];
+            VT        S[PianoRegions], A[PianoRegions];
             for ( int r = 0; r < PianoRegions; ++r )
                 S[r] = loadLanes<VT>( &b.m_highShape[static_cast<size_t>( r * H + m )] );
+            for ( int r = 0; r < PianoRegions; ++r )
+                A[r] = loadLanes<VT>( &b.m_highAcc[static_cast<size_t>( r * H + m )] ) * lanes<VT>( m_spec.m_symHigh );
             VT Zr = loadLanes<VT>( &s.m_hzr[static_cast<size_t>( m )] ),
                Zi = loadLanes<VT>( &s.m_hzi[static_cast<size_t>( m )] );
             for ( int i = 0; i < n; ++i )
@@ -668,6 +685,12 @@ void Piano::boardBlock( BoardState &s, const float ( *region )[MaxBlock], float 
                 float *ar = m_accR + i * 8 + h;
                 vstore( al, vfmadd( Hl, Zr, loadLanes<VT>( al ) ) );
                 vstore( ar, vfmadd( Hr, Zr, loadLanes<VT>( ar ) ) );
+                if ( wantAccel )
+                    for ( int r = 0; r < PianoRegions; ++r )
+                    {
+                        float *aa = m_accA[r] + i * 8 + h;
+                        vstore( aa, vfmadd( A[r], Zr, loadLanes<VT>( aa ) ) );
+                    }
             }
             vstore( &s.m_hzr[static_cast<size_t>( m )], Zr );
             vstore( &s.m_hzi[static_cast<size_t>( m )], Zi );
@@ -725,7 +748,8 @@ void Piano::symBlock( int n, bool sounding, bool cellStart, bool cellEnd )
         }
         if ( !m_symOn[key] ) continue;
         for ( int i = 0; i < n; ++i )
-            in[i] = SymDrive * ( k.m_regionW0 * m_accel[k.m_region][i] + k.m_regionW1 * m_accel[k.m_region + 1][i] );
+            in[i] = m_spec.m_symDrive *
+                    ( k.m_regionW0 * m_accel[k.m_region][i] + k.m_regionW1 * m_accel[k.m_region + 1][i] );
         std::fill( m_acc, m_acc + n * 8, 0.0f );
         resonate<VT>( pr, pi, k.m_sym.m_gr.data(), k.m_sym.m_gi.data(), zr, zi, k.m_symOutR.data(), k.m_symOutI.data(),
                       k.m_sym.m_padded, in, m_acc, n );

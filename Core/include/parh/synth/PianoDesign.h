@@ -175,11 +175,16 @@ struct PianoSpec
     /// Every key's own level, dB, from A0 on (24.12.2026): the last thing a technician does. The table above has twelve
     /// keys; between them one key stood up to 7 dB beside the next, a Steinway's stand 1 dB apart and 3.6 at the most.
     std::array<float, PianoKeys> m_key = {};
-    /// The treble's touch (24.12.2026): so many dB louder for a blow one below 0.75 in velocity, and quieter over it, from
-    /// C6 on, falling away to C5. The references' treble is less dynamic than a hammer's speed alone makes it.
-    float m_touchTreble = 0.0f;
+    /// Every key's own brightness (24.12.2026): dB on its partials over the fundamental, from A0 on. A treble hammer stays on
+    /// the string for a period and more, its pulse has holes, and where one meets the second partial goes from key to key:
+    /// E7 had it 7 dB under the first, C7 22; the references' falls evenly.
+    std::array<float, PianoKeys> m_keyOver = {};
+    /// The free strings' drive with the pedal down (24.12.2026), and what the high bank adds to it (0: the board's modes
+    /// alone, nothing over 1.2 kHz, and the pedal did next to nothing from C6 on).
+    float m_symDrive = 0.017f;
+    float m_symHigh = 0.0f;   ///< the high bank's share in it
     /// The blow's colour (24.12.2026) at the keys PianoVoiceKey: dB on the partials over the fundamental for a blow one below
-    /// 0.75 in velocity; over 0.75 the hardest blow gets BrightOver of it. In the treble the hammer stays on the string
+    /// 0.75 in velocity; over 0.75 the hardest blow gets a part of it (Piano::strike). In the treble the hammer stays on the string
     /// longer than a period, and what its force has over the fundamental hangs on the pulse's shape alone: soft and hard
     /// sounded the same there, a grand's second partial rises by 13 dB from piano to forte.
     std::array<float, PianoVoiceKeys> m_colour = {};
@@ -306,8 +311,11 @@ struct PianoBoard
     std::vector<float>  m_highShape;   ///< [PianoRegions][padded]
     std::vector<float>  m_highL;       ///< the high bank's radiation, left
     std::vector<float>  m_highR;       ///< ... right
-    double              m_yInf = 1e-3;        ///< the ribbed plate's characteristic mobility, s/kg
-    double              m_modeTop = 1200.0;   ///< the highest mode computed, Hz
+    std::vector<float>
+        m_highAcc;   ///< [PianoRegions][padded]: the acceleration there per state (the free strings' drive)
+    std::vector<float> m_symEven;       ///< per key: how much of the drive a free partial at its pitch hears, a factor
+    double             m_yInf = 1e-3;   ///< the ribbed plate's characteristic mobility, s/kg
+    double             m_modeTop = 1200.0;   ///< the highest mode computed, Hz
 };
 
 /** @brief A whole instrument at one sample rate. */

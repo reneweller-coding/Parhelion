@@ -999,6 +999,7 @@ void designBoard( PianoDesign &d, const Instrument &ins, const PlateModes &pm, u
     b.m_highShape.assign( static_cast<size_t>( PianoRegions * HP ), 0.0f );
     b.m_highL.assign( static_cast<size_t>( HP ), 0.0f );
     b.m_highR.assign( static_cast<size_t>( HP ), 0.0f );
+    b.m_highAcc.assign( static_cast<size_t>( PianoRegions * HP ), 0.0f );
     Rng r;
     r.seed( mixSeed( seed, 0x48494748ull ) );   // "HIGH"
     const double mainLen = polylineLength( mainB );
@@ -1030,6 +1031,12 @@ void designBoard( PianoDesign &d, const Instrument &ins, const PlateModes &pm, u
         // plate's mobility; the listening points see it with their own signs.
         const double c = 2.0 * sigma * b.m_yInf * f / 500.0 *
                          std::pow( 10.0, d.m_spec.m_highBank / 20.0 );   // and the acceleration, as the modes
+        // The bridge's own acceleration, what drives the free strings: the plate's mobility times w, everywhere as much (the
+        // field is diffuse up here; on the waves' crests and nodes one key rang along 14 dB louder than the next).
+        for ( int q = 0; q < PianoRegions; ++q )
+            b.m_highAcc[static_cast<size_t>( q * HP + j )] =
+                std::copysign( static_cast<float>( 2.0 * std::sqrt( 2.0 ) * sigma * b.m_yInf * w ),
+                               b.m_highShape[static_cast<size_t>( q * HP + j )] );
         b.m_highL[static_cast<size_t>( j )] =
             static_cast<float>( c * ( 0.5 + 0.5 * r.uniform() ) * ( r.uniform() < 0.5f ? -1.0 : 1.0 ) );
         b.m_highR[static_cast<size_t>( j )] =
@@ -1166,6 +1173,73 @@ double boardPower( const PianoBoard &b, int k, double hz )
 }
 
 /**
+ * @brief The power of the acceleration at the bridge's regions, their mean, for key @p k's unit force at @p hz: what the
+ *        free strings hear of a note, where boardPower is what the room hears of it.
+ * @param[in] b     the board
+ * @param[in] k     the key
+ * @param[in] hz    the frequency
+ * @param[in] high  the high bank's share (PianoSpec::m_symHigh)
+ * @return the power
+ */
+double drivePower( const PianoBoard &b, int k, double hz, double high )
+{
+    const double        w = 2.0 * PiD * hz;
+    const cd            s( 0.0, w );
+    const PianoKeyPlace at = keyPlace( PianoLowKey + k );
+    const size_t        P = static_cast<size_t>( b.m_modes.m_padded ), H = static_cast<size_t>( b.m_high.m_padded );
+    cd                  there[PianoRegions] = {};
+    for ( size_t n = 0; n < b.m_freq.size(); ++n )
+    {
+        const double wn = 2.0 * PiD * b.m_freq[n], sigma = 0.5 * b.m_loss[n] * wn;
+        const cd     lam( -sigma, std::sqrt( std::max( 0.0, wn * wn - sigma * sigma ) ) );
+        const cd     a( b.m_accR[n], b.m_accI[n] );
+        const cd     h = 0.5 * ( a / ( s - lam ) + std::conj( a ) / ( s - std::conj( lam ) ) ) *
+                         ( at.m_w0 * b.m_shape[static_cast<size_t>( at.m_region ) * P + n] +
+                           at.m_w1 * b.m_shape[static_cast<size_t>( at.m_region + 1 ) * P + n] );
+        for ( size_t r = 0; r < PianoRegions; ++r ) there[r] += h * static_cast<double>( b.m_shape[r * P + n] );
+    }
+    for ( size_t j = 0; j < b.m_highHz.size(); ++j )
+    {
+        const double wn = 2.0 * PiD * b.m_highHz[j];
+        const cd     lam( -wn * b.m_highZeta, wn );
+        const cd     h = 0.5 * high * ( 1.0 / ( s - lam ) + 1.0 / ( s - std::conj( lam ) ) ) *
+                         ( at.m_w0 * b.m_highShape[static_cast<size_t>( at.m_region ) * H + j] +
+                           at.m_w1 * b.m_highShape[static_cast<size_t>( at.m_region + 1 ) * H + j] );
+        for ( size_t r = 0; r < PianoRegions; ++r ) there[r] += h * static_cast<double>( b.m_highAcc[r * H + j] );
+    }
+    double sum = 0.0;
+    for ( const cd &x : there ) sum += std::norm( x );
+    return sum / PianoRegions;
+}
+
+/**
+ * @brief How much of the drive a free partial at each key's pitch hears (PianoBoard::m_symEven). A key whose place radiates
+ *        badly is voiced louder, and the free strings heard that: with the pedal down E6 rang along 10 dB louder than its
+ *        neighbours. They hear what the note radiates instead, on the line through the keys around it.
+ * @param[in,out] d  the design, its board done and its keys tuned
+ */
+void evenDrive( PianoDesign &d )
+{
+    PianoBoard &b = d.m_board;
+    double      db[PianoKeys];
+    for ( int k = 0; k < PianoKeys; ++k )
+    {
+        const double hz = d.m_keys[static_cast<size_t>( k )].m_f0;
+        db[k] = 10.0 * std::log10( std::max( boardPower( b, k, hz ), 1e-30 ) /
+                                   std::max( drivePower( b, k, hz, d.m_spec.m_symHigh ), 1e-30 ) );
+    }
+    b.m_symEven.assign( PianoKeys, 1.0f );
+    for ( int k = 0; k < PianoKeys; ++k )
+    {
+        double    sum = 0.0;
+        const int lo = std::max( 0, k - 6 ), hi = std::min( PianoKeys - 1, k + 6 );
+        for ( int i = lo; i <= hi; ++i ) sum += db[i];
+        b.m_symEven[static_cast<size_t>( k )] =
+            static_cast<float>( std::pow( 10.0, std::clamp( db[k] - sum / ( hi - lo + 1 ), -15.0, 15.0 ) / 20.0 ) );
+    }
+}
+
+/**
  * @brief The mean of @p of over an octave around @p hz: what a peak or a hole is measured against.
  * @param[in] hz  the frequency
  * @param[in] of  the function of the frequency
@@ -1180,7 +1254,8 @@ double octaveMean( double hz, Fn of )
 }
 
 /**
- * @brief The voicing table (PianoSpec::m_voice) for partial @p n of the key @p midi, with the key's own level (m_key).
+ * @brief The voicing table (PianoSpec::m_voice) for partial @p n of the key @p midi, with the key's own level (m_key)
+ *        and its own brightness (m_keyOver).
  * @param[in] spec  the specification
  * @param[in] midi  the key's MIDI note
  * @param[in] n     the partial
@@ -1204,7 +1279,8 @@ double voicedPartial( const PianoSpec &spec, int midi, int n )
     { return static_cast<double>( spec.m_voice[static_cast<size_t>( kk * PianoVoicePartials + pp )] ); };
     const double db = ( 1.0 - u ) * ( ( 1.0 - v ) * at( k, p ) + v * at( k, p + 1 ) ) +
                       u * ( ( 1.0 - v ) * at( k + 1, p ) + v * at( k + 1, p + 1 ) );
-    const double own = spec.m_key[static_cast<size_t>( std::clamp( midi - PianoLowKey, 0, PianoKeys - 1 ) )];
+    const size_t key = static_cast<size_t>( std::clamp( midi - PianoLowKey, 0, PianoKeys - 1 ) );
+    const double own = spec.m_key[key] + ( n > 1 ? spec.m_keyOver[key] : 0.0f );
     return std::pow( 10.0, ( db + own ) / 20.0 );
 }
 
@@ -1419,7 +1495,10 @@ void designKey( PianoDesign &d, const Instrument &ins, int k, Rng &r )
         const cd     lam = cd( -( b1 + b3 * wk * wk ), wk ) -
                            static_cast<double>( N ) *
                                boundedCoupling( 2.0 * key.m_f0 * key.m_z0 * Y, N, fk, ins, d.m_spec.m_boardLoss );
-        const cd     p = std::exp( lam * T ), g = ( p - 1.0 ) / lam;
+        // (The key whose pitch this partial has: it hears the board as that note sounds, evenDrive.)
+        const int    alike = static_cast<int>( std::lround( 69.0 + 12.0 * std::log2( fk / 440.0 ) ) ) - PianoLowKey;
+        const double hears = alike < PianoKeys ? d.m_board.m_symEven[static_cast<size_t>( std::max( alike, 0 ) )] : 1.0;
+        const cd     p = std::exp( lam * T ), g = hears * ( p - 1.0 ) / lam;
         const size_t q = static_cast<size_t>( kk - 1 );
         key.m_sym.m_pr[q] = static_cast<float>( p.real() );
         key.m_sym.m_pi[q] = static_cast<float>( p.imag() );
@@ -1460,6 +1539,7 @@ std::shared_ptr<PianoDesign> build( const PianoSpec &spec, double sampleRate )
     designBoard( *d, ins, boardModes( spec.m_instrument ), seed );
     Rng r;
     r.seed( mixSeed( seed, 0x4B455953ull ) );   // "KEYS"
+    evenDrive( *d );
     for ( int k = 0; k < PianoKeys; ++k ) designKey( *d, ins, k, r );
     // The voicing (PianoSpec::voiceBass, voiceTreble): the force a key's strings put into the bridge, in dB linear over
     // the keys from C4 to either end -- what a technician does with the felt and the regulation, here on the output.
@@ -1533,47 +1613,91 @@ constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> SoftVoice = {
 };
 /// Every key's own level (PianoSpec::m_key), dB, a row an octave from A0; written by Tools/pianoref/evenkeys.py. The grand's.
 constexpr std::array<float, PianoKeys> GrandKeys = {
-     -2.3f,  -0.9f,   1.1f,   2.8f,   2.4f,   0.7f,  -0.3f,  -1.7f,  -4.3f,  -3.6f,  -3.1f,  -2.8f,
-     -2.2f,  -1.4f,  -1.0f,  -0.1f,  -0.2f,  -0.9f,  -0.7f,  -0.6f,   0.1f,   0.3f,   0.4f,  -0.2f,
-     -3.1f,  -1.4f,   0.1f,   1.1f,  -0.3f,  -2.1f,  -3.9f,  -1.5f,   0.6f,   0.9f,  -0.2f,  -3.0f,
-     -3.0f,  -2.2f,  -0.5f,   0.2f,  -0.3f,  -1.0f,  -1.5f,  -0.1f,   0.5f,  -0.5f,  -0.7f,  -2.3f,
-     -0.9f,  -0.5f,   0.8f,  -0.8f,  -1.0f,   0.1f,   1.6f,   4.9f,   4.5f,   2.1f,  -0.9f,  -1.1f,
-      3.1f,   1.4f,   4.0f,   2.5f,   2.5f,   7.0f,  10.5f,   9.1f,   5.2f,   2.0f,   1.6f,   3.6f,
-     10.0f,   8.5f,   5.5f,   0.3f,  -0.1f,  -0.0f,   3.9f,   4.5f,   0.5f,  -2.3f,  -2.1f,  -0.9f,
-     -0.8f,  -3.6f,  -3.8f,  -4.8f,
+      -2.3f,   -1.0f,    1.1f,    2.8f,    2.4f,    0.6f,   -0.4f,   -1.7f,   -4.4f,   -3.7f,   -3.1f,   -2.8f,
+      -2.3f,   -1.4f,   -1.1f,   -0.2f,   -0.3f,   -1.0f,   -0.8f,   -0.6f,    0.0f,    0.2f,    0.4f,   -0.3f,
+      -3.1f,   -1.5f,    0.0f,    1.0f,   -0.4f,   -2.2f,   -4.0f,   -1.5f,    0.5f,    0.8f,   -0.3f,   -3.0f,
+      -3.1f,   -2.3f,   -0.5f,    0.3f,   -0.2f,    0.0f,   -0.4f,   -0.6f,    0.6f,   -0.8f,   -0.9f,   -1.9f,
+      -0.6f,   -0.8f,    0.3f,   -0.9f,   -1.0f,    0.6f,    1.8f,    5.2f,    4.3f,    2.0f,   -1.0f,   -1.1f,
+       2.9f,    1.2f,    3.8f,    2.4f,    2.1f,    7.0f,   10.6f,    8.7f,    4.9f,    1.8f,    1.4f,    3.4f,
+       9.3f,    8.3f,    5.3f,    0.2f,   -0.2f,   -0.2f,    3.8f,    4.5f,    0.4f,   -2.4f,   -2.2f,   -1.1f,
+      -0.9f,   -3.6f,   -4.1f,   -5.6f,
+};
+/// ... and its own brightness (PianoSpec::m_keyOver), dB on the partials over the fundamental, from C4 on.
+constexpr std::array<float, PianoKeys> GrandOver = {
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,   -0.2f,   -0.4f,   -2.1f,   -2.6f,    1.1f,   -0.5f,    0.9f,    0.6f,   -1.4f,
+      -1.5f,    1.2f,    3.8f,    1.1f,   -1.0f,   -3.3f,   -2.5f,   -4.9f,    2.9f,    0.5f,   -0.9f,   -1.4f,
+       1.0f,    3.8f,    3.2f,   -0.1f,    2.7f,   -2.0f,   -2.0f,   -5.2f,    2.7f,    2.4f,   -3.6f,    0.2f,
+      -8.2f,   -3.1f,   -3.7f,   -3.7f,   -0.8f,   -1.1f,   -6.3f,  -12.0f,   -5.3f,   -8.3f,   -4.0f,   -6.3f,
+      -4.2f,   -7.7f,   -2.0f,    0.1f,
 };
 /// The baby grand's.
 constexpr std::array<float, PianoKeys> BabyKeys = {
-     -1.2f,  -1.8f,  -1.9f,  -1.8f,  -2.0f,  -1.4f,  -1.8f,  -1.8f,  -2.8f,  -1.6f,  -0.3f,  -0.2f,
-      0.0f,  -0.1f,  -0.8f,  -1.2f,  -2.1f,  -1.6f,  -2.2f,  -2.3f,  -2.0f,  -2.4f,  -2.5f,  -3.5f,
-     -4.0f,  -6.0f,  -4.8f,  -3.4f,  -4.0f,  -4.1f,  -4.2f,  -1.2f,  -0.3f,  -0.3f,  -0.6f,  -1.9f,
-     -1.9f,  -1.0f,  -1.2f,  -1.3f,  -2.4f,  -2.2f,  -2.8f,   0.4f,   1.4f,   1.5f,   0.3f,  -2.2f,
-      0.3f,   0.1f,   1.4f,   1.1f,   0.8f,   0.6f,   2.1f,   5.7f,   4.6f,   3.6f,  -1.3f,  -2.9f,
-      4.2f,   2.0f,   6.0f,   3.2f,   2.0f,   5.0f,   3.5f,   4.4f,   4.0f,   0.3f,  -0.6f,   0.7f,
-      6.7f,   6.1f,   3.2f,   0.3f,  -3.9f,  -0.9f,   2.7f,   3.8f,  -0.7f,  -5.0f,  -2.7f,  -1.0f,
-     -0.2f,  -2.5f,  -4.1f,  -5.4f,
+      -1.4f,   -2.0f,   -2.1f,   -2.0f,   -2.2f,   -1.7f,   -2.1f,   -2.0f,   -3.0f,   -1.8f,   -0.5f,   -0.4f,
+      -0.2f,   -0.3f,   -1.0f,   -1.4f,   -2.3f,   -1.9f,   -2.4f,   -2.5f,   -2.2f,   -2.6f,   -2.7f,   -3.7f,
+      -4.3f,   -6.2f,   -5.0f,   -3.6f,   -4.2f,   -4.3f,   -4.4f,   -1.4f,   -0.5f,   -0.5f,   -0.8f,   -2.1f,
+      -2.2f,   -1.2f,   -1.4f,   -1.7f,   -2.9f,   -0.2f,   -1.4f,   -0.1f,    1.7f,    1.1f,    0.2f,   -1.6f,
+       0.2f,    0.1f,    0.9f,    0.9f,    1.3f,    1.0f,    2.4f,    6.1f,    4.5f,    3.7f,   -1.5f,   -3.0f,
+       4.3f,    1.6f,    6.0f,    3.0f,    2.0f,    4.8f,    2.8f,    4.0f,    3.6f,   -0.1f,   -0.9f,    0.4f,
+       6.4f,    5.7f,    2.7f,    0.0f,   -4.2f,   -1.1f,    2.5f,    3.5f,   -0.9f,   -5.8f,   -3.8f,   -1.4f,
+      -0.5f,   -2.7f,   -4.1f,   -5.6f,
+};
+/// ... and its own brightness (PianoSpec::m_keyOver), dB on the partials over the fundamental, from C4 on.
+constexpr std::array<float, PianoKeys> BabyOver = {
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.6f,    0.7f,   -4.4f,   -3.7f,    0.6f,   -1.6f,    1.0f,   -0.3f,   -2.5f,
+      -0.8f,   -1.1f,    1.9f,    0.2f,   -3.9f,   -3.8f,   -3.6f,   -5.2f,   -2.2f,   -6.5f,   -2.1f,   -3.1f,
+      -3.9f,    2.8f,   -3.3f,   -1.8f,   -7.8f,   -4.5f,    6.2f,    6.3f,    0.1f,   -1.3f,   -3.3f,    0.4f,
+      -2.9f,   -3.3f,   -5.4f,   -0.1f,    3.9f,   -0.7f,    0.8f,   -3.9f,   -1.8f,    6.0f,    1.8f,   -3.9f,
+      -8.1f,   -4.1f,   -3.5f,   -4.1f,
 };
 /// The upright's.
 constexpr std::array<float, PianoKeys> UprightKeys = {
-     -0.6f,  -0.0f,   0.2f,   1.0f,   1.2f,   1.0f,   1.8f,   1.7f,   0.1f,   0.7f,   1.3f,   2.0f,
-      1.6f,   2.5f,   1.7f,   1.1f,   1.5f,   1.7f,   1.4f,   0.9f,   1.7f,   1.0f,   1.2f,  -0.5f,
-      0.1f,   1.0f,   0.2f,   0.6f,   0.3f,  -0.6f,  -1.6f,  -0.9f,   0.5f,  -0.1f,  -0.0f,  -1.6f,
-     -0.9f,  -0.8f,  -1.1f,  -0.7f,  -0.7f,  -1.4f,  -1.5f,   0.4f,   2.3f,   2.0f,   1.2f,  -0.1f,
-      0.3f,  -0.9f,   0.5f,  -0.2f,   1.0f,   0.7f,   1.2f,   2.8f,   2.1f,   0.1f,  -0.6f,  -2.5f,
-     -0.2f,   0.2f,   0.4f,  -0.1f,  -0.5f,   2.3f,   1.2f,   1.8f,   0.6f,  -1.5f,  -3.6f,  -3.3f,
-     -0.6f,  -2.6f,  -3.2f,  -5.8f,  -5.5f,  -3.9f,  -0.4f,   0.2f,  -4.7f,  -8.0f,  -5.2f,  -2.1f,
-      1.6f,  -4.3f,  -7.0f,  -9.6f,
+      -0.5f,    0.0f,    0.3f,    1.1f,    1.3f,    1.1f,    1.9f,    1.8f,    0.1f,    0.7f,    1.4f,    2.0f,
+       1.7f,    2.6f,    1.8f,    1.1f,    1.6f,    1.8f,    1.5f,    1.1f,    1.8f,    1.1f,    1.3f,   -0.4f,
+       0.2f,    1.1f,    0.3f,    0.7f,    0.4f,   -0.5f,   -1.5f,   -0.8f,    0.6f,   -0.1f,    0.1f,   -1.5f,
+      -0.8f,   -0.7f,   -1.0f,   -0.7f,   -1.1f,   -2.5f,   -2.0f,   -0.5f,    2.6f,    2.0f,    1.5f,    0.8f,
+       0.3f,   -1.0f,    0.5f,   -0.2f,    1.0f,    0.7f,    1.4f,    3.0f,    2.0f,    0.0f,   -0.4f,   -2.5f,
+      -0.2f,    0.2f,    0.3f,    0.0f,   -0.5f,    2.5f,    1.1f,    1.8f,    0.5f,   -1.5f,   -3.6f,   -3.3f,
+      -0.6f,   -2.6f,   -3.2f,   -5.8f,   -5.5f,   -3.9f,   -0.3f,    0.2f,   -4.8f,   -8.5f,   -5.6f,   -2.2f,
+       1.2f,   -4.2f,   -6.9f,   -9.8f,
+};
+/// ... and its own brightness (PianoSpec::m_keyOver), dB on the partials over the fundamental, from C4 on.
+constexpr std::array<float, PianoKeys> UprightOver = {
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.2f,    1.2f,    2.7f,    1.2f,    2.5f,   -0.7f,    0.4f,   -0.8f,   -3.1f,
+       0.2f,    1.4f,    0.8f,    0.5f,    0.8f,    0.2f,   -2.1f,   -1.9f,    2.0f,    3.4f,   -5.0f,   -4.9f,
+       0.3f,    0.0f,    6.0f,   -1.4f,   -0.6f,   -0.7f,    3.8f,   -0.7f,    0.6f,   -7.5f,   -6.3f,   -1.2f,
+      -5.5f,   -0.1f,   -4.7f,   -3.7f,   -8.4f,   -6.7f,   -1.4f,   -9.3f,   -8.8f,   -7.6f,  -11.6f,  -12.0f,
+     -12.0f,  -11.2f,  -10.9f,   -5.9f,
 };
 /// The felt piano's.
 constexpr std::array<float, PianoKeys> SoftKeys = {
-      2.2f,   2.7f,   2.7f,   2.9f,   3.1f,   2.8f,   2.1f,   0.9f,   0.4f,   0.8f,   1.3f,   1.4f,
-      1.8f,   3.0f,   1.6f,   1.9f,   1.8f,   2.2f,   2.3f,   1.6f,   2.5f,   2.5f,   2.7f,   2.7f,
-     -0.6f,   0.3f,  -0.2f,   0.8f,  -0.7f,  -1.3f,  -1.9f,  -2.2f,   0.4f,  -0.7f,   0.3f,   0.1f,
-      1.4f,   2.8f,   1.7f,   0.7f,  -0.8f,  -1.4f,  -1.8f,  -0.4f,  -0.5f,  -0.9f,  -2.2f,  -3.5f,
-     -3.3f,  -1.9f,  -0.3f,   0.1f,   1.4f,   0.7f,   0.8f,   3.1f,   4.1f,   1.6f,   0.3f,  -2.1f,
-      2.8f,  -0.4f,   2.2f,   0.8f,   0.6f,   0.8f,  -1.6f,  -0.6f,  -2.3f,  -4.5f,  -6.3f,  -5.5f,
-     -4.8f,  -6.8f,  -7.4f, -11.9f, -11.9f, -10.3f,  -7.2f,  -8.4f, -11.4f, -12.0f, -12.0f, -12.0f,
-    -12.0f, -12.0f, -12.0f, -12.0f,
+       2.3f,    2.8f,    2.8f,    3.0f,    3.1f,    2.9f,    2.2f,    1.0f,    0.5f,    0.9f,    1.3f,    1.4f,
+       1.9f,    3.1f,    1.7f,    1.9f,    1.8f,    2.3f,    2.4f,    1.7f,    2.5f,    2.5f,    2.8f,    2.8f,
+      -0.6f,    0.3f,   -0.2f,    0.9f,   -0.7f,   -1.3f,   -1.9f,   -2.2f,    0.4f,   -0.6f,    0.3f,    0.1f,
+       1.4f,    2.8f,    1.8f,    0.7f,   -0.8f,   -1.3f,   -1.7f,   -0.3f,   -0.4f,   -0.9f,   -2.1f,   -3.5f,
+      -3.3f,   -1.8f,   -0.3f,    0.1f,    1.5f,    0.7f,    0.9f,    3.2f,    4.2f,    1.7f,    0.5f,   -2.1f,
+       2.8f,   -0.3f,    1.2f,    0.5f,    0.7f,    0.9f,   -1.6f,   -0.7f,   -2.5f,   -4.6f,   -6.4f,   -5.5f,
+      -4.8f,   -6.8f,   -7.4f,  -11.8f,  -11.9f,  -10.3f,   -7.2f,   -8.5f,  -11.4f,  -12.0f,  -12.0f,  -12.0f,
+     -12.0f,  -12.0f,  -12.0f,  -12.0f,
+};
+/// ... and its own brightness (PianoSpec::m_keyOver), dB on the partials over the fundamental, from C4 on.
+constexpr std::array<float, PianoKeys> SoftOver = {
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.5f,    1.3f,   -0.5f,   -0.3f,    0.6f,    0.3f,    2.6f,    0.5f,   -0.7f,
+       4.5f,   -1.2f,    4.2f,    0.2f,   -0.4f,    2.3f,   -2.1f,   -4.1f,   -4.3f,   -5.5f,   -2.5f,    0.5f,
+      -0.4f,    0.4f,    4.3f,    6.6f,   -1.6f,   -3.7f,    1.3f,   -0.7f,   -2.6f,   -1.3f,   -4.2f,   -1.7f,
+      -3.0f,    1.5f,   -3.3f,   -0.1f,    2.5f,   -2.6f,    0.7f,   -4.3f,   -2.2f,   -3.2f,   -5.8f,  -12.0f,
+     -12.0f,  -12.0f,  -12.0f,  -10.1f,
 };
 /// The felt piano's voicing on the grand's strings and board (feltedGrandSpec), as SoftVoice.
 constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> FeltedVoice = {
@@ -1592,14 +1716,25 @@ constexpr std::array<float, PianoVoiceKeys * PianoVoicePartials> FeltedVoice = {
 };
 /// ... and its keys' own levels.
 constexpr std::array<float, PianoKeys> FeltedKeys = {
-     -0.8f,   0.8f,   2.2f,   3.2f,   2.7f,   0.9f,   0.3f,  -0.6f,  -2.2f,  -1.6f,  -2.0f,  -2.0f,
-     -1.7f,  -1.0f,  -0.7f,  -0.2f,   0.3f,  -1.4f,  -0.7f,  -0.3f,   0.8f,   1.5f,   1.2f,   1.3f,
-     -2.4f,  -1.0f,   0.1f,   0.8f,   1.0f,  -1.2f,  -1.2f,  -0.4f,   1.0f,   1.1f,   0.6f,  -1.4f,
-     -2.7f,  -1.8f,  -1.6f,  -0.3f,  -0.3f,   1.0f,  -0.1f,  -0.3f,   0.6f,  -2.1f,  -2.3f,  -2.9f,
-     -2.7f,  -1.9f,  -0.1f,  -0.8f,  -1.1f,   0.0f,   1.9f,   4.1f,   3.6f,   1.6f,  -1.0f,  -0.8f,
-      2.8f,   0.3f,   3.7f,   2.8f,   2.1f,   6.1f,   8.9f,   5.2f,   3.9f,   0.8f,   0.4f,   0.3f,
-      2.4f,   2.5f,   2.4f,  -2.5f,  -3.0f,  -2.7f,   0.0f,   0.1f,  -3.2f,  -6.2f,  -6.3f,  -5.5f,
-     -5.4f,  -8.3f,  -8.8f, -10.2f,
+      -0.8f,    0.8f,    2.2f,    3.2f,    2.7f,    0.9f,    0.3f,   -0.6f,   -2.2f,   -1.6f,   -2.0f,   -2.0f,
+      -1.7f,   -1.0f,   -0.7f,   -0.2f,    0.3f,   -1.4f,   -0.7f,   -0.3f,    0.8f,    1.5f,    1.2f,    1.3f,
+      -2.4f,   -1.0f,    0.1f,    0.8f,    1.0f,   -1.2f,   -1.2f,   -0.3f,    1.0f,    1.1f,    0.6f,   -1.4f,
+      -2.7f,   -1.8f,   -1.6f,   -0.4f,   -0.3f,    1.3f,    0.0f,   -0.3f,    0.7f,   -2.2f,   -2.4f,   -2.9f,
+      -2.7f,   -1.9f,   -0.2f,   -0.8f,   -1.0f,    0.1f,    2.0f,    4.2f,    3.6f,    1.6f,   -1.0f,   -0.8f,
+       2.7f,    0.0f,    3.5f,    2.8f,    1.9f,    6.0f,    8.7f,    4.5f,    3.8f,    0.8f,    0.3f,    0.3f,
+       2.9f,    4.4f,    2.6f,   -2.4f,   -2.9f,   -2.6f,    0.1f,    0.2f,   -3.1f,   -6.2f,   -6.3f,   -5.4f,
+      -5.4f,   -8.4f,   -9.0f,  -10.5f,
+};
+/// ... and its own brightness (PianoSpec::m_keyOver), dB on the partials over the fundamental, from C4 on.
+constexpr std::array<float, PianoKeys> FeltedOver = {
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,    0.0f,
+       0.0f,    0.0f,    0.0f,    0.7f,   -0.9f,   -2.8f,   -1.7f,    1.1f,   -0.7f,    2.2f,    2.4f,    0.3f,
+       1.8f,    1.0f,    4.0f,    0.1f,   -1.8f,   -2.5f,   -2.5f,   -7.4f,    2.0f,   -0.1f,   -0.4f,   -2.5f,
+       0.4f,    5.3f,    3.7f,    0.5f,    4.0f,   -1.7f,   -1.5f,   -7.3f,    0.8f,   -2.4f,   -7.7f,   -7.8f,
+     -12.0f,   -9.8f,  -12.0f,   -9.1f,  -10.1f,  -10.7f,  -11.3f,  -12.0f,  -12.0f,  -12.0f,  -12.0f,  -12.0f,
+     -12.0f,  -12.0f,  -12.0f,  -12.0f,
 };
 // clang-format on
 
@@ -1622,6 +1757,8 @@ PianoSpec voicedSpec( int instrument )
     s.m_air = 0.17f;
     s.m_airTime = 1.0f;
     s.m_scatter = 0.35f;
+    s.m_symDrive = 0.014f;
+    s.m_symHigh = 8.0f;
     if ( s.m_instrument == static_cast<int>( PianoInstrumentE::UPRIGHT ) )
     {
         // Against Pianoteq's K2, U4 tall and U4 small.
@@ -1640,8 +1777,8 @@ PianoSpec voicedSpec( int instrument )
         s.m_gainDb = -2.9f;
         s.m_voice = UprightVoice;
         s.m_key = UprightKeys;
-        s.m_touchTreble = 24.0f;
-        s.m_colour = { 0.0f, -2.0f, 0.0f, 4.0f, 4.0f, 8.0f, 10.0f, 6.0f, 0.0f, 34.0f, 42.0f, 20.0f };
+        s.m_keyOver = UprightOver;
+        s.m_colour = { 0.0f, -2.0f, 0.0f, 4.0f, 4.0f, 8.0f, 10.0f, 6.0f, 0.0f, 22.0f, 23.0f, 28.0f };
     }
     else if ( s.m_instrument == static_cast<int>( PianoInstrumentE::SOFT ) )
     {
@@ -1662,8 +1799,8 @@ PianoSpec voicedSpec( int instrument )
         s.m_gainDb = 7.3f;
         s.m_voice = SoftVoice;
         s.m_key = SoftKeys;
-        s.m_touchTreble = 14.0f;
-        s.m_colour = { 4.0f, 6.0f, 8.0f, 10.0f, 10.0f, 14.0f, 12.0f, 10.0f, 0.0f, 32.0f, 48.0f, 30.0f };
+        s.m_keyOver = SoftOver;
+        s.m_colour = { 4.0f, 6.0f, 8.0f, 10.0f, 10.0f, 14.0f, 12.0f, 10.0f, 0.0f, 16.0f, 20.0f, 26.0f };
     }
     else
     {
@@ -1677,12 +1814,13 @@ PianoSpec voicedSpec( int instrument )
         s.m_gainDb = -1.6f;
         s.m_voice = GrandVoice;
         s.m_key = GrandKeys;
-        s.m_touchTreble = 18.0f;
-        s.m_colour = { 6.0f, 2.0f, -2.0f, 0.0f, -2.0f, 0.0f, 2.0f, 4.0f, 4.0f, 38.0f, 42.0f, 28.0f };
+        s.m_keyOver = GrandOver;
+        s.m_colour = { 6.0f, 2.0f, -2.0f, 0.0f, -2.0f, 0.0f, 2.0f, 4.0f, 4.0f, 24.0f, 26.0f, 32.0f };
         if ( s.m_instrument == static_cast<int>( PianoInstrumentE::BABY_GRAND ) )
         {
             s.m_gainDb = 0.0f;
             s.m_key = BabyKeys;
+            s.m_keyOver = BabyOver;
         }
     }
     return s;
@@ -1694,6 +1832,7 @@ PianoSpec feltedGrandSpec()
     s.m_instrument = static_cast<int>( PianoInstrumentE::GRAND );
     s.m_voice = FeltedVoice;
     s.m_key = FeltedKeys;
+    s.m_keyOver = FeltedOver;
     return s;
 }
 

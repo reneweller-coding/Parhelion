@@ -37,5 +37,6 @@ family_bin(${_app})
 # Every format written, read back and measured (a few seconds of an Uplifting track each), and the queue.
 if(PARH_BUILD_TOOLS)
     add_test(NAME renderapp COMMAND ${_app} --selftest 6)
-    set_tests_properties(renderapp PROPERTIES LABELS "audio" TIMEOUT 900)
+    # It renders on every processor it is given: beside three other tests it took 900 s instead of 170 (24.12.2026).
+    set_tests_properties(renderapp PROPERTIES LABELS "audio" TIMEOUT 900 PROCESSORS 4)
 endif()

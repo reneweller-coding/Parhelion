@@ -69,8 +69,18 @@ Modelle (Steinway D und B, Bechstein, dazu Klaviere und Filz), selbst gerendert;
   liegt eine Taste dort 1,1 bis 3,8 dB neben ihren Nachbarn, jetzt auch bei uns (1,3 bis 2,4). Zu den Extremen von vorher (1 bis 50 dB/s) führt das nicht zurück: Jeder Teilton jeder Taste
   hat eine kleine, feste Abweichung in der Geschwindigkeit seines Nachklangs (Standardabweichung 0,35 des Logarithmus, der Anfang
   ein Drittel davon). Im Pegel des Nachklangs statt in der Geschwindigkeit verschob dieselbe Streuung auch den Anfang des Tons.
-- **Offen**: C7 bei leisem Anschlag 4 bis 7 dB zu dunkel; das Pedal klingt im Diskant etwas schwächer
-  nach als bei Steinway und Bechstein (2 bis 3 dB).
+- **Der leise Diskant** (`Piano::strike`, `TrebleFrom`): Was als „C7 leise zu dunkel“ dastand, war zu leise, und nach oben
+  immer mehr: C8 lag mit einem Drittel der Velocity 49 dB unter einem kräftigen Anschlag, bei Pianoteqs Flügeln 12. Der Filz
+  wurde mit dem Anschlag so weich, dass der Hammer bis zu 3,5-mal so lange an der kurzen Saite lag, mehrere Perioden, und
+  den eigenen Ton auslöschte. Ab F5 bleibt die Kontaktdauer jetzt gleich; Pegel und Farbe folgen einem Gesetz, das bei
+  sieben Flügeln, drei Klavieren und drei Filzflügeln dasselbe ist. Abweichung C5 bis C8 vom Mittel der Flügel bei Velocity
+  24, 40, 56: 23, 18, 9 → 2,4, 1,1, 0,5 dB. `m_touchTreble` ist damit weggefallen.
+- **Die Helligkeit jeder Taste** (`m_keyOver`, `evenkeys.py --what over`): die Teiltöne 2 bis 5 gegen den Grundton ab C4,
+  Grand 4,8 → 1,0 dB neben der Linie der Vorbilder; über C7 waren die Obertöne 12 bis 15 dB zu stark.
+- **Das Pedal im Diskant** (`m_symHigh`, `evenDrive`): Die freien Saiten hörten nur die Moden des Bodens bis 1,2 kHz. Was sie
+  dem Ton hinzufügen, lag ab C6 40 bis 50 dB unter ihm, bei vier Flügeln 23 bis 28; jetzt 22 bis 24. Jede hört, was der Ton
+  abstrahlt, sonst schwang E6 um 10 dB stärker mit als seine Nachbarn.
+- **Offen**: Nach zwei Sekunden klingt der Diskant mit Pedal noch 4 bis 5 dB schwächer nach, C7 um 10.
 - **Prüfsteine**: `testPiano` spielt jetzt die Intonation des Grand (vorher den Entwurf ohne sie) und prüft neu, dass die
   Grundtöne der Mittellage gleich fallen, keiner anschwillt, jede Taste jedes Instruments so laut ist wie ihre Nachbarn der Diskant mit dem
   Anschlag heller wird und keine zwei Tasten gleich verklingen.

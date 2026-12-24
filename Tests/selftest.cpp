@@ -1592,6 +1592,54 @@ void testPiano()
         check( rms > 1.2 && rms < 5.0, "every key rings out in its own time",
                fmt( "%.1f dB from its neighbours' after a second and a half", rms ) );
     }
+    // The top speaks to a soft touch (24.12.2026, Piano::strike): the felt softened with the blow until the hammer lay on the
+    // short strings for periods, and C8 at a third of the velocity stood 49 dB under a firm blow. Pianoteq's grands: 14.
+    {
+        double least = 1e9, most = -1e9;
+        for ( const int key : { 80, 86, 91, 96, 100, 104, 108 } )
+        {
+            double at[2] = {};
+            for ( int i = 0; i < 2; ++i )
+            {
+                std::vector<float>       side;
+                const std::vector<float> mid =
+                    pianoNote( *piano, key, i == 0 ? 0.27f : 0.75f, 0.5, 0.4, 0.0f, 1.0f, 1.0f, &side );
+                at[i] = 10.0 * std::log10( std::pow( 10.0, 0.1 * levelDb( mid, 0.02, 0.35 ) ) +
+                                           std::pow( 10.0, 0.1 * levelDb( side, 0.02, 0.35 ) ) );
+            }
+            least = std::min( least, at[1] - at[0] );
+            most = std::max( most, at[1] - at[0] );
+        }
+        check( least > 9.0 && most < 19.0, "the treble speaks to a soft blow up to the last key",
+               fmt( "piano %.1f to %.1f dB under a firm blow", least, most ) );
+    }
+    // The pedal in the treble (24.12.2026, PianoSpec::m_symHigh): the free strings heard the board's modes alone, nothing
+    // over 1.2 kHz; what they add stood 40 to 50 dB under the note, with four of Pianoteq's grands 23 to 28.
+    {
+        double sum = 0.0, most = -1e9;
+        for ( const int key : { 84, 86, 88, 90, 92 } )
+        {
+            std::vector<float>       sideWith, sideWithout;
+            const std::vector<float> with = pianoNote( *piano, key, 0.75f, 1.2, 1.1, 1.0f, 1.0f, 1.0f, &sideWith ),
+                                     without =
+                                         pianoNote( *piano, key, 0.75f, 1.2, 1.1, 1.0f, 0.0f, 1.0f, &sideWithout );
+            double                   part = 0.0, note = 0.0;
+            for ( size_t i = 0; i < with.size(); ++i )
+            {
+                const double a = static_cast<double>( with[i] ) - without[i],
+                             b = static_cast<double>( sideWith[i] ) - sideWithout[i];
+                if ( i >= 24000 && i < 48000 ) part += a * a + b * b;
+                if ( i < 24000 )
+                    note += static_cast<double>( without[i] ) * without[i] +
+                            static_cast<double>( sideWithout[i] ) * sideWithout[i];
+            }
+            const double db = 10.0 * std::log10( part / note + 1e-30 );
+            sum += db / 5.0;
+            most = std::max( most, db );
+        }
+        check( sum > -32.0 && sum < -18.0 && most < -14.0, "the pedal lets the treble bloom too",
+               fmt( "the free strings add %.1f dB to the note, %.1f at the most", sum, most ) );
+    }
     // The treble's colour follows the blow (24.12.2026, PianoSpec::m_colour): the second partial against the first, both
     // channels' power, over four keys (one key's partial may cancel itself in one place).
     {

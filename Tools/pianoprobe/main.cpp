@@ -502,8 +502,12 @@ int main( int argc, char **argv )
             readNumbers( argv[++i], tune.m_voice.data(), tune.m_voice.size() );
         else if ( !std::strcmp( argv[i], "--colour" ) && i + 1 < argc )
             readNumbers( argv[++i], tune.m_colour.data(), tune.m_colour.size() );
-        else if ( !std::strcmp( argv[i], "--touch-treble" ) && i + 1 < argc )
-            tune.m_touchTreble = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--key-over" ) && i + 1 < argc )
+            readNumbers( argv[++i], tune.m_keyOver.data(), tune.m_keyOver.size() );
+        else if ( !std::strcmp( argv[i], "--sym-drive" ) && i + 1 < argc )
+            tune.m_symDrive = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--sym-high" ) && i + 1 < argc )
+            tune.m_symHigh = static_cast<float>( std::atof( argv[++i] ) );
         else if ( !std::strcmp( argv[i], "--scatter" ) && i + 1 < argc )
             tune.m_scatter = static_cast<float>( std::atof( argv[++i] ) );
         else if ( !std::strcmp( argv[i], "--key" ) && i + 1 < argc )

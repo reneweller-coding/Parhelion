@@ -181,7 +181,7 @@ private:
         double m_bend = 0.0;       ///< semitones
         float  m_hardMul = 1.0f;   ///< the hammer's hardness factor (the modulation)
         float  m_modGain = 1.0f;   ///< the force on the bridge (the modulation's level)
-        float  m_touch = 1.0f;     ///< ... and the touch's (PianoSpec::m_touchTreble), gliding to m_touchTo
+        float  m_touch = 1.0f;     ///< ... and the treble's touch, gliding to m_touchTo
         float  m_touchTo = 1.0f;   ///< the blow's own
         float  m_velHard = 1.0f;   ///< the felt's stiffness at this note's velocity (PianoSpec::hardVelocity)
         int    m_region = 0;       ///< the bridge region its force goes to (and the next)
