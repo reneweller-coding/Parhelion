@@ -35,7 +35,8 @@ relative of it, and the hook bends with it: the loop you know, seen from another
 the felt's hysteresis integrated exactly), and each instrument is voiced against several of Pianoteq's at once: the
 grand against eight concert grands (closer to every one of them), the upright against three uprights, Soft against
 five felt pianos. Since 24.12.2026 partial by partial: every key's fundamental falls as its neighbours' do (some hardly
-fell, C sharp 3 had none), the hammer and the returning key are heard, and the instrument stands in a small room. All three
+fell, C sharp 3 had none), the hammer and the returning key are heard, and the instrument stands in a small room. Every key is as loud as its
+neighbours (one stood up to 9 dB beside the next), and the treble brightens with the blow as a grand's does. All three
 are now closer to their references' mean than one of those is to the others.
 
 **256 DJ sets to begin with.** The Sets button in the header opens the browser on the factory's DJ sets and on your own

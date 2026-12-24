@@ -160,6 +160,8 @@ private:
         uint64_t           m_age = 0;            ///< when it started, in voices (the oldest is taken)
         std::vector<float> m_zr;                 ///< the strings' modes: state, real part
         std::vector<float> m_zi;                 ///< ... imaginary part
+        std::vector<float> m_br;                 ///< the bridge force's weights, as the blow colours them: real part
+        std::vector<float> m_bi;                 ///< ... imaginary part
         std::vector<float> m_pr;   ///< their poles this block (turned by the tension and the bend): real part
         std::vector<float> m_pi;   ///< ... imaginary part
         float              m_lzr[PianoLongModes] = {};   ///< the longitudinal modes: state, real part
@@ -179,6 +181,8 @@ private:
         double m_bend = 0.0;       ///< semitones
         float  m_hardMul = 1.0f;   ///< the hammer's hardness factor (the modulation)
         float  m_modGain = 1.0f;   ///< the force on the bridge (the modulation's level)
+        float  m_touch = 1.0f;     ///< ... and the touch's (PianoSpec::m_touchTreble), gliding to m_touchTo
+        float  m_touchTo = 1.0f;   ///< the blow's own
         float  m_velHard = 1.0f;   ///< the felt's stiffness at this note's velocity (PianoSpec::hardVelocity)
         int    m_region = 0;       ///< the bridge region its force goes to (and the next)
         float  m_w0 = 1.0f;        ///< its share in the region

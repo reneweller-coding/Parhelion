@@ -1354,9 +1354,10 @@ void testMelody()
  * @param[in]     sympathetic  the sympathetic strings' level
  * @param[in]     phantom      the phantom partials' level
  * @return the channels' mean
+ * @param[out]    side         the difference of the channels, halved (null: not wanted)
  */
 std::vector<float> pianoNote( Piano &p, int midi, float vel, double hold, double secs, float pedal = 0.0f,
-                              float sympathetic = 1.0f, float phantom = 1.0f )
+                              float sympathetic = 1.0f, float phantom = 1.0f, std::vector<float> *side = nullptr )
 {
     ParamStore         ps;
     std::vector<float> v( static_cast<size_t>( piano::COUNT ) );
@@ -1376,6 +1377,8 @@ std::vector<float> pianoNote( Piano &p, int midi, float vel, double hold, double
         const int n = std::min( Piano::MaxBlock, total - i );
         p.process( L, R, n );
         for ( int k = 0; k < n; ++k ) out[static_cast<size_t>( i + k )] = 0.5f * ( L[k] + R[k] );
+        if ( side != nullptr )
+            for ( int k = 0; k < n; ++k ) side->push_back( 0.5f * ( L[k] - R[k] ) );
     }
     return out;
 }
@@ -1535,6 +1538,65 @@ void testPiano()
         }
         check( least > 3.0 && most < 30.0 && swell < 1.5, "the middle's fundamentals fall alike and none swells",
                fmt( "%.1f to %.1f dB in the first second, %+.1f dB over the onset at most", least, most, swell ) );
+    }
+    // Every key beside its neighbour (24.12.2026, PianoSpec::m_key): a Steinway's stand 1 dB from the line through them
+    // and 3.6 dB apart at the most; ours stood 3.4 and 6.8.
+    for ( int ins = 0; ins < PianoInstruments; ++ins )
+    {
+        auto one = std::make_unique<Piano>();
+        one->prepare( 48000.0 );
+        one->setSpec( voicedSpec( ins ) );
+        std::vector<double>
+            at;   // the power of both channels: their sum has holes of its own, a Steinway's up to 14 dB
+        for ( int key = 33; key <= 96; ++key )
+        {
+            std::vector<float>       side;
+            const std::vector<float> mid = pianoNote( *one, key, 0.75f, 0.7, 0.6, 0.0f, 1.0f, 1.0f, &side );
+            at.push_back( 10.0 * std::log10( std::pow( 10.0, 0.1 * levelDb( mid, 0.0, 0.5 ) ) +
+                                             std::pow( 10.0, 0.1 * levelDb( side, 0.0, 0.5 ) ) ) );
+        }
+        double step = 0.0, sum = 0.0;
+        for ( size_t i = 1; i < at.size(); ++i ) step = std::max( step, std::fabs( at[i] - at[i - 1] ) );
+        for ( size_t i = 2; i + 2 < at.size(); ++i )
+        {
+            const double off = at[i] - ( at[i - 2] + at[i - 1] + at[i] + at[i + 1] + at[i + 2] ) / 5.0;
+            sum += off * off;
+        }
+        const double rms = std::sqrt( sum / static_cast<double>( at.size() - 4 ) );
+        check( step < 4.0 && rms < 1.3,
+               fmt( "%s: every key as loud as its neighbours", PianoInstrumentNames[ins] ).c_str(),
+               fmt( "%.1f dB from the line, %.1f dB between two keys at the most", rms, step ) );
+    }
+    // The treble's colour follows the blow (24.12.2026, PianoSpec::m_colour): the second partial against the first, both
+    // channels' power, over four keys (one key's partial may cancel itself in one place).
+    {
+        double under[2] = {};
+        for ( const int key : { 79, 84, 88, 91 } )
+            for ( int i = 0; i < 2; ++i )
+            {
+                std::vector<float>       side;
+                const std::vector<float> mid =
+                    pianoNote( *piano, key, i == 0 ? 0.25f : 0.95f, 0.5, 0.4, 0.0f, 1.0f, 1.0f, &side );
+                double at[2] = {};
+                for ( int n = 1; n <= 2; ++n )
+                    for ( const std::vector<float> *x : { &mid, static_cast<const std::vector<float> *>( &side ) } )
+                    {
+                        const double f =
+                            peakHz( *x, 0.02, n * d.m_keys[static_cast<size_t>( key - PianoLowKey )].m_f0 );
+                        double re = 0.0, im = 0.0;
+                        for ( size_t q = 0; q < 14400; ++q )
+                        {
+                            const double w = 0.5 - 0.5 * std::cos( 2.0 * 3.14159265358979 * q / 14400.0 ),
+                                         ph = 2.0 * 3.14159265358979 * f * q / 48000.0;
+                            re += w * ( *x )[960 + q] * std::cos( ph );
+                            im += w * ( *x )[960 + q] * std::sin( ph );
+                        }
+                        at[n - 1] += re * re + im * im;
+                    }
+                under[i] += 2.5 * std::log10( ( at[0] + 1e-30 ) / ( at[1] + 1e-30 ) );
+            }
+        check( under[0] - under[1] > 6.0, "the treble is brighter for a hard blow than for a soft one",
+               fmt( "the second partial %.1f dB under the first, hard %.1f", under[0], under[1] ) );
     }
     // Brightness and level over the velocity.
     {

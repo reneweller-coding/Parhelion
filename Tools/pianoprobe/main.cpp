@@ -500,6 +500,12 @@ int main( int argc, char **argv )
             readNumbers( argv[++i], tune.m_law.data(), tune.m_law.size() );
         else if ( !std::strcmp( argv[i], "--voice" ) && i + 1 < argc )
             readNumbers( argv[++i], tune.m_voice.data(), tune.m_voice.size() );
+        else if ( !std::strcmp( argv[i], "--colour" ) && i + 1 < argc )
+            readNumbers( argv[++i], tune.m_colour.data(), tune.m_colour.size() );
+        else if ( !std::strcmp( argv[i], "--touch-treble" ) && i + 1 < argc )
+            tune.m_touchTreble = static_cast<float>( std::atof( argv[++i] ) );
+        else if ( !std::strcmp( argv[i], "--key" ) && i + 1 < argc )
+            readNumbers( argv[++i], tune.m_key.data(), tune.m_key.size() );
     }
     if ( doInfo ) info( instrument );
     if ( doMeasure ) measure();

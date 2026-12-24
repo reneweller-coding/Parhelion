@@ -50,10 +50,24 @@ Maßstab ist nicht null, sondern wie weit ein echter Flügel von den anderen lie
   vorher bis 7 und drei Töne ohne Grundton), er fällt je Oktave ab C2 um 11, 12, 16 und 24 dB in der ersten Sekunde (Flügel
   9 bis 14, 9 bis 14, 14 bis 19, 25 bis 26). Näher am Mittel als ein echter Flügel heißt nicht besser als einer: es heißt, dass die
   Messung keinen Unterschied der Art mehr findet, nur noch einen der Person. Gehört hat es noch niemand.
-- **Offen**: leiseste Anschläge der Mittellage in Upright und Soft 3 bis 5 dB zu hell; das Pedal klingt im Diskant etwas schwächer
+- **Taste für Taste** (`m_key`, `Tools/pianoref/evenkeys.py`): Die Tabelle hat zwölf Tasten; dazwischen stand eine Taste bis zu
+  6,8 dB (Baby Grand 8,9) neben der nächsten, im Mittel 3,4 dB neben der Linie der Referenzen, im Diskant 4,8, wo ein
+  Steinway 1 dB daneben liegt und höchstens 3,6 dB springt. Aufgefallen ist es erst in Nacreous, wo dieselbe Tabelle auf anderen
+  Saiten um 8 dB sprang. Jetzt hat jede der 88 Tasten ihren Pegel; ein Fünftel ihrer Eigenheit bleibt. Größter Sprung über
+  alle 88 Tasten: Grand 2,0, Baby Grand 2,2, Upright 1,5, Soft 2,6 dB.
+- **Der Anschlag** (`m_touchTreble`, `m_colour`): Ab G5 klang laut wie leise. Der Hammer liegt dort länger an der Saite als eine
+  Periode, und was seine Kraft über dem Grundton hat, hängt nur noch an der Form des Pulses; der zweite Teilton von C6 lag bei
+  jedem Anschlag 22 bis 25 dB unter dem ersten (ganz leise 10), bei Flügeln von piano bis forte 28 bis 15. Und ein leiser
+  Anschlag war dort 6 bis 16 dB zu schwach. Jetzt färbt der Anschlag die Teiltöne über dem Grundton, je Taste gemessen; das
+  behebt auch die zu hellen leisen Töne der Mittellage in Upright und Soft (3 bis 7 dB). Danach wurden die Tabellen neu
+  angepasst, weil sie den Fehler im Mittel ausgeglichen hatten: *Grand* 3,9 → 3,5 dB, *Upright* 4,9 → 4,8, *Soft* 3,4 → 3,2;
+  Helligkeit und Lautheit stimmen über vier Anschlagstärken in fast allen Lagen auf 1 bis 2 dB (Ausnahmen bis 7 dB: C7, und
+  C6 im Fortissimo).
+- **Offen**: C7 bei leisem Anschlag 4 bis 7 dB zu dunkel; das Pedal klingt im Diskant etwas schwächer
   nach als bei Steinway und Bechstein (2 bis 3 dB).
 - **Prüfsteine**: `testPiano` spielt jetzt die Intonation des Grand (vorher den Entwurf ohne sie) und prüft neu, dass die
-  Grundtöne der Mittellage gleich fallen und keiner anschwillt.
+  Grundtöne der Mittellage gleich fallen, keiner anschwillt, jede Taste jedes Instruments so laut ist wie ihre Nachbarn und der Diskant mit dem
+  Anschlag heller wird.
 
 Die Lautheit der 1024 Klavier-Presets ist mit dem neuen Entwurf neu gemessen (`PresetTrims.inl`, `PARH_BANK_ONLY=11`).
 

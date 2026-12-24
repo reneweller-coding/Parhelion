@@ -20,6 +20,7 @@ constexpr double PiD = 3.14159265358979323846;   ///< pi
 constexpr float  QuietForce = 2e-5f;             ///< N: a voice whose bridge force stays under this is freed
 constexpr int    QuietBlocks = 24;               ///< blocks under QuietForce before a voice is freed
 constexpr float  SymQuiet = 2e-7f;               ///< N: a sympathetic string under this stops when its damper is down
+constexpr float  BrightOver = 0.375f;            ///< of PianoSpec::m_colour, for a blow over 0.75
 constexpr float  LongCoupling = 0.08f;   ///< the longitudinal force's share in the bridge's vertical (the downbearing)
 /**
  * The sympathetic strings' drive. The one-way coupling (Bank 2010) has no reaction of the ringing strings on the
@@ -217,7 +218,7 @@ void Piano::setSpec( const PianoSpec &spec )
     int                most = 8;
     for ( const PianoKey &k : d.m_keys ) most = std::max( most, k.m_modes.m_padded );
     for ( Voice &v : m_voices )
-        for ( std::vector<float> *a : { &v.m_zr, &v.m_zi, &v.m_pr, &v.m_pi } )
+        for ( std::vector<float> *a : { &v.m_zr, &v.m_zi, &v.m_pr, &v.m_pi, &v.m_br, &v.m_bi } )
             a->assign( static_cast<size_t>( most ), 0.0f );
     for ( BoardState *b : { &m_board, &m_symBoard } )
     {
@@ -383,7 +384,8 @@ void Piano::noteOff( int pitch )
 void Piano::startVoice( Voice &v, int key, float velocity, double late )
 {
     const PianoKey &k = m_design->m_keys[static_cast<size_t>( key )];
-    if ( v.m_key != key )
+    const bool      fresh = v.m_key != key;
+    if ( fresh )
     {
         std::fill( v.m_zr.begin(), v.m_zr.end(), 0.0f );
         std::fill( v.m_zi.begin(), v.m_zi.end(), 0.0f );
@@ -402,6 +404,27 @@ void Piano::startVoice( Voice &v, int key, float velocity, double late )
         m_spec.m_hardVelocity != 0.0f ? std::pow( std::max( velocity, 0.02f ) / 0.75f, m_spec.m_hardVelocity ) : 1.0f;
     v.m_hardMul = v.m_velHard;
     v.m_modGain = 1.0f;
+    v.m_touchTo = dbToGain( m_spec.m_touchTreble * clampv( ( key + PianoLowKey - 72 ) / 12.0f, 0.0f, 1.0f ) *
+                            ( 0.75f - velocity ) );
+    if ( fresh ) v.m_touch = v.m_touchTo;
+    // The blow's colour: the partials over the fundamental (PianoSpec::m_colour), straight between the table's keys.
+    int at = 0;
+    while ( at < PianoVoiceKeys - 2 && key + PianoLowKey >= PianoVoiceKey[at + 1] ) ++at;
+    const float  between = clampv( static_cast<float>( key + PianoLowKey - PianoVoiceKey[at] ) /
+                                       static_cast<float>( PianoVoiceKey[at + 1] - PianoVoiceKey[at] ),
+                                   0.0f, 1.0f );
+    const size_t lower = static_cast<size_t>( at );
+    const float  colour = m_spec.m_colour[lower] + between * ( m_spec.m_colour[lower + 1] - m_spec.m_colour[lower] );
+    const float  under = 0.75f - velocity;
+    const float  over = dbToGain( -colour * ( under > 0.0f ? under : BrightOver * under ) );
+    const double first =
+        3.0 * PiD * k.m_f0 / m_sampleRate;   // between the fundamental and the second, radians a sample
+    for ( size_t m = 0; m < k.m_br.size(); ++m )
+    {
+        const float g = std::atan2( k.m_modes.m_pi[m], k.m_modes.m_pr[m] ) > first ? over : 1.0f;
+        v.m_br[m] = g * k.m_br[m];
+        v.m_bi[m] = g * k.m_bi[m];
+    }
     v.m_region = k.m_region;
     v.m_w0 = k.m_regionW0;
     v.m_w1 = k.m_regionW1;
@@ -548,7 +571,7 @@ void Piano::contactBlock( Voice &v, float *force, int n )
         }
         float out = 0.0f;
         for ( int m = 0; m < M; ++m )
-            out += k.m_br[static_cast<size_t>( m )] * zr[m] - k.m_bi[static_cast<size_t>( m )] * zi[m];
+            out += v.m_br[static_cast<size_t>( m )] * zr[m] - v.m_bi[static_cast<size_t>( m )] * zi[m];
         force[i] = out;
     }
 }
@@ -558,8 +581,8 @@ void Piano::stringBlock( Voice &v, float *force, int n )
 {
     const PianoKey &k = m_design->m_keys[static_cast<size_t>( v.m_key )];
     std::fill( m_acc, m_acc + n * 8, 0.0f );
-    resonate<VT>( v.m_pr.data(), v.m_pi.data(), nullptr, nullptr, v.m_zr.data(), v.m_zi.data(), k.m_br.data(),
-                  k.m_bi.data(), k.m_modes.m_padded, nullptr, m_acc, n );
+    resonate<VT>( v.m_pr.data(), v.m_pi.data(), nullptr, nullptr, v.m_zr.data(), v.m_zi.data(), v.m_br.data(),
+                  v.m_bi.data(), k.m_modes.m_padded, nullptr, m_acc, n );
     for ( int i = 0; i < n; ++i ) force[i] = sum8( m_acc, i );
 }
 
@@ -815,7 +838,8 @@ void Piano::renderSegment( float *L, float *R, int n, bool cellStart, bool cellE
                 F += m_mechanics * v.m_burstGain * v.m_noiseLow[1] * std::min( 1.0f, t * 2500.0f ) *
                      std::exp( -t * 125.0f );
             }
-            const float Fg = F * v.m_modGain;
+            v.m_touch += 0.01f * ( v.m_touchTo - v.m_touch );   // 2 ms: a string that still rings does not click
+            const float Fg = F * v.m_modGain * v.m_touch;
             m_regionF[v.m_region][i] += v.m_w0 * Fg;
             m_regionF[v.m_region + 1][i] += v.m_w1 * Fg;
         }

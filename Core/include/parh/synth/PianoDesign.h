@@ -167,6 +167,17 @@ struct PianoSpec
     /// The voicing table, dB on partial PianoVoicePartial[p] of key PianoVoiceKey[k] at [k * PianoVoicePartials + p], between
     /// them over the keys and the partials' logarithm (24.12.2026): what a technician's needles do to each hammer.
     std::array<float, PianoVoiceKeys * PianoVoicePartials> m_voice = {};
+    /// Every key's own level, dB, from A0 on (24.12.2026): the last thing a technician does. The table above has twelve
+    /// keys; between them one key stood up to 7 dB beside the next, a Steinway's stand 1 dB apart and 3.6 at the most.
+    std::array<float, PianoKeys> m_key = {};
+    /// The treble's touch (24.12.2026): so many dB louder for a blow one below 0.75 in velocity, and quieter over it, from
+    /// C6 on, falling away to C5. The references' treble is less dynamic than a hammer's speed alone makes it.
+    float m_touchTreble = 0.0f;
+    /// The blow's colour (24.12.2026) at the keys PianoVoiceKey: dB on the partials over the fundamental for a blow one below
+    /// 0.75 in velocity; over 0.75 the hardest blow gets BrightOver of it. In the treble the hammer stays on the string
+    /// longer than a period, and what its force has over the fundamental hangs on the pulse's shape alone: soft and hard
+    /// sounded the same there, a grand's second partial rises by 13 dB from piano to forte.
+    std::array<float, PianoVoiceKeys> m_colour = {};
     /// Factor on the unison width under the page's (24.12.2026): the fundamentals of the middle swelled by 1 dB and those of
     /// the treble by 5, a grand's by 0.3 and 3.
     float m_course = 1.0f;
@@ -320,6 +331,13 @@ std::shared_ptr<const PianoDesign> designPiano( const PianoSpec &spec, double sa
  * @return the spec
  */
 PianoSpec voicedSpec( int instrument );
+/**
+ * @brief The felt piano's voicing on the grand's strings and board (24.12.2026): the far end of Nacreous' and Skybreak's
+ *        felt knob, which blends it with the grand. The felt instrument's own table there, fitted on other strings, left
+ *        keys 8 dB apart.
+ * @return the spec
+ */
+PianoSpec feltedGrandSpec();
 
 /**
  * @brief The bridge's admittance at key @p key (0 .. 87) and frequency @p hz, s/kg, as the design uses it.
