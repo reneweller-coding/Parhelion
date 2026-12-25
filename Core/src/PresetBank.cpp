@@ -1,7 +1,7 @@
 /**
  * @file PresetBank.cpp
- * @brief The factory banks (Presets.h): sixteen groups of sixty-four presets for each of eighteen sound modules, built
- *        from the table Tools/presets/gen_bank.py writes (PresetBankData.inl), with the trims PresetTrims.inl holds.
+ * @brief The factory banks (Presets.h): sixteen or more groups of sixty-four presets for each of eighteen sound modules,
+ *        built from the table Tools/presets/gen_bank.py writes (PresetBankData.inl), with the trims PresetTrims.inl holds.
  * @note The builder follows Phosphene `Core/src/PresetBank.cpp` at 76f7100 (29.09.2026): the grid, the axes in the
  *       normalised space, the recipes' '@' (the next free LFO) and '#' (the next free slot); new are the lists (a knob
  *       drawn from a few values), the kit's roles and the banks of the physical voices.
@@ -48,14 +48,22 @@ struct Group
     std::vector<Knob> m_knobs;      ///< its knobs
     std::vector<Mod>  m_mods;       ///< its modulation recipes
 };
-/** @brief A bank: its label (the module's key prefix), module and instance, its eight adjectives, its sixteen groups. */
+/** @brief A bank: its label (the module's key prefix), module and instance, its eight adjectives, its groups. */
 struct Bank
 {
-    const char        *m_label;      ///< the bank's label: the module's key prefix
-    ModuleE            m_module;     ///< the module
-    int                m_instance;   ///< the instance
-    const char        *m_adj[8];     ///< its eight adjectives
-    std::vector<Group> m_groups;     ///< its sixteen groups
+    const char *m_label;      ///< the bank's label: the module's key prefix
+    ModuleE     m_module;     ///< the module
+    int         m_instance;   ///< the instance
+    const char *m_adj[8];     ///< its eight adjectives
+    std::vector<Group>
+        m_groups;   ///< its groups, sixteen or more: new ones behind the others, an index stays its sound
+};
+
+/** @brief A bank's level corrections (PresetTrims.inl). */
+struct Trims
+{
+    const short *m_tenths;   ///< a preset's correction in tenths of a dB, by index
+    int          m_count;    ///< how many were measured
 };
 
 #include "PresetBankData.inl"
@@ -186,7 +194,8 @@ std::vector<SoundPreset> build( const Bank &b, int index )
     const std::string        prefix = prefixOf( b );
     uint64_t                 salt = 0x50415248'42414E4Bull;   // "PARHBANK"
     for ( const char *c = b.m_label; *c != 0; ++c ) salt = mixSeed( salt, static_cast<uint64_t>( *c ) );
-    out.reserve( b.m_groups.size() * 64 );
+    out.reserve( b.m_groups.size() * PresetsPerGroup );
+    std::vector<bool> named( static_cast<size_t>( count ) );   // the knobs the preset's group sets
     for ( size_t g = 0; g < b.m_groups.size(); ++g )
     {
         const Group &grp = b.m_groups[g];
@@ -194,9 +203,15 @@ std::vector<SoundPreset> build( const Bank &b, int index )
             for ( int col = 0; col < 8; ++col )
             {
                 for ( int k = 0; k < count; ++k ) p->set( base + k, p->defaultValue( base + k ) );
+                std::fill( named.begin(), named.end(), false );
                 Rng rng;
                 rng.seed( mixSeed( salt, static_cast<uint64_t>( g * 64 + row * 8 + col ) ) );
-                for ( const Knob &k : grp.m_knobs ) setKnob( *p, prefix, k.m_key, k, row, col, rng );
+                auto put = [&]( const std::string &key, const Knob &k )
+                {
+                    if ( setKnob( *p, prefix, key, k, row, col, rng ) )
+                        named[static_cast<size_t>( p->find( prefix + key ) - base )] = true;
+                };
+                for ( const Knob &k : grp.m_knobs ) put( k.m_key, k );
                 int lfoNext = 1, slotNext = 1;
                 for ( const Mod &m : grp.m_mods )
                 {
@@ -214,11 +229,11 @@ std::vector<SoundPreset> build( const Bank &b, int index )
                         {
                             const Knob c{ k.m_key, static_cast<float>( lfoNext ), static_cast<float>( lfoNext ), 'C',
                                           nullptr };
-                            setKnob( *p, prefix, key, c, row, col, rng );
+                            put( key, c );
                         }
                         else
                         {
-                            setKnob( *p, prefix, key, k, row, col, rng );
+                            put( key, k );
                         }
                     }
                     if ( usesLfo ) ++lfoNext;
@@ -230,10 +245,15 @@ std::vector<SoundPreset> build( const Bank &b, int index )
                 sp.m_groupIndex = static_cast<int>( g );
                 for ( int k = 0; k < 5; ++k ) sp.m_style[k] = grp.m_style[k];
                 sp.m_roles = grp.m_roles;
-                if ( index >= 0 && out.size() < static_cast<size_t>( PresetsPerBank ) )
-                    sp.m_trimDb = 0.1f * static_cast<float>( PresetTrimTenths[index][out.size()] );
+                if ( index >= 0 && static_cast<int>( out.size() ) < PresetTrims[index].m_count )
+                    sp.m_trimDb = 0.1f * static_cast<float>( PresetTrims[index].m_tenths[out.size()] );
+                // A percussion preset lists only what its group names: the rest is the lane's own (presetKnobs). Until
+                // 25.12.2026 it carried the first lane's defaults -- the closed hat's low cut at 3 kHz and its noise --
+                // onto the toms, the congas, the snares and the rides.
                 for ( int k = 0; k < count; ++k )
-                    if ( !presetLeaves( b.m_module, k ) ) sp.m_values.emplace_back( k, p->get( base + k ) );
+                    if ( !presetLeaves( b.m_module, k ) &&
+                         ( named[static_cast<size_t>( k )] || b.m_module != ModuleE::PERC ) )
+                        sp.m_values.emplace_back( k, p->get( base + k ) );
                 out.push_back( std::move( sp ) );
             }
     }
@@ -328,6 +348,41 @@ bool presetLeaves( ModuleE module, int k )
     case ModuleE::CLOUD:
         return k == cloud::LEVEL || k == cloud::PAD_SEND || k == cloud::KEYS_SEND || k == cloud::PLATE_SEND;
     default: return true;
+    }
+}
+
+int presetLevel( ModuleE module )
+{
+    switch ( module )
+    {
+    case ModuleE::KICK: return kick::LEVEL;
+    case ModuleE::SUB: return sub::LEVEL;
+    case ModuleE::PERC: return perc::LEVEL;
+    case ModuleE::BASS:
+    case ModuleE::ACID: return synth::LEVEL;
+    case ModuleE::POLY: return poly::LEVEL;
+    case ModuleE::PIANO: return piano::LEVEL;
+    case ModuleE::STRINGS: return strings::LEVEL;
+    case ModuleE::CHOIR: return choir::LEVEL;
+    case ModuleE::BRASS: return brass::LEVEL;
+    case ModuleE::TIMPANI: return timpani::LEVEL;
+    case ModuleE::SFX: return sfx::LEVEL;
+    case ModuleE::CLOUD: return cloud::LEVEL;
+    default: return -1;
+    }
+}
+
+void dropSavedTrims( ParamStore &params )
+{
+    for ( int id = 0; id < params.count(); )
+    {
+        const ModuleE m = params.moduleOf( id );
+        const int     n = ParamStore::moduleCount( m ), level = presetLevel( m );
+        bool          sound = false;
+        for ( int k = 0; k < n && level >= 0 && !sound; ++k )
+            sound = !presetLeaves( m, k ) && params.get( id + k ) != params.defaultValue( id + k );
+        if ( sound ) params.set( id + level, params.defaultValue( id + level ) );
+        id += n;   // the next instance, or the next module's first
     }
 }
 
@@ -427,7 +482,7 @@ int pickPreset( ModuleE module, int instance, const float *style, int role, Rng 
     const std::vector<SoundPreset> &all = factoryPresets( module, instance );
     if ( all.empty() ) return -1;
     // The groups by their weight in the track's styles, squared (among those made for the lane's role): with the plain
-    // weights an Uplifting lead was its anthem supersaw one time in eight (sixteen groups, most of them half at home
+    // weights an Uplifting lead was its anthem supersaw one time in eight (of sixteen groups most were half at home
     // in every style); squared, a style's own groups carry it and the others come now and then. Cubed until 23.12.2026:
     // of two tracks of a style 35 to 45 in a hundred had the lead, the bass or the pad from one group (Acid 84).
     const int          groups = all.back().m_groupIndex + 1;

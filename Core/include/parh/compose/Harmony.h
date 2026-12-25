@@ -10,11 +10,15 @@
  * and the pentatonic (the "VII" of trance is the flat seventh, G in A minor), the mode's own for Dorian, Phrygian and
  * Ionian; harmonic minor lends its major V to the Tension progression in a breakdown (Dok. 4: "V7 aus harmonisch Moll").
  *
- * **Harmonic rhythm.** A progression of the profile per track (the Anthem's i-VI-III-VII, the circling i-VII-VI-VII, the
- * melancholic i-iv-VI-VII, the minor dominant's i-VI-VII-v), a chord every barsPerChord bars in grooves and drops, every
- * barsPerChordBreak in breakdowns; the last two bars before a drop hold VII and the drop resolves to i on its first beat
- * (Dok. 4: "Halten der bVII ueber die letzten zwei Takte"). Acid: one chord for 16 bars, a fourth or a fifth away every
- * 16 (Dok. 4). Cinematic: after the second breakdown a minor third up (the "Epic" key change), by the profile's chance.
+ * **Harmonic rhythm** (25.12.2026, measured on 153 whole trance pieces). A progression of the profile per track (the
+ * Anthem's i-VI-III-VII, the circling i-VII-VI-VII, the melancholic i-iv-VI-VII, the minor dominant's i-VI-VII-v), laid
+ * over units of barsPerChord bars -- twice as many by the profile's chance (m_slow) -- in one of seven shapes
+ * (LoopShapeE): the real pieces change the root in one bar of three, and of the four-bar groups with four different
+ * chords there are 7 in 100, of those with two 17. The tonic opens (openingEnd): in the first eighth of a piece the root
+ * changes in one bar of ten, from the third on in four, so the loop comes with the first break. In breakdowns a chord
+ * lasts barsPerChordBreak; the last two bars before a drop hold VII and the drop resolves to i on its first beat (Dok. 4:
+ * "Halten der bVII ueber die letzten zwei Takte"). Acid: one chord for 16 bars, a fourth or a fifth away every 16 (Dok.
+ * 4). Cinematic: after the second breakdown a minor third up (the "Epic" key change), by the profile's chance.
  * @author Rene Weller
  */
 #pragma once
@@ -50,6 +54,11 @@ struct Harmony
     std::vector<int>   m_shift;   ///< the key change in semitones from each bar on (0, or 3 after the Cinematic change)
     int                m_changeBar = -1;   ///< where the key changes (-1: never)
     int                m_turnBar = -1;     ///< from where every second pass of the loop takes the turn (-1: never)
+    int                m_shape = 0;        ///< LoopShapeE: how the loop's chords lie over its bars
+    int                m_pass = 4;         ///< the bars of one pass of the loop
+    int                m_unit = 1;         ///< the bars of one unit of it (a chord's, in the even shape)
+    int  m_openBar = 0;     ///< from where the loop plays: before it the opening on the tonic (0: from the start)
+    bool m_pedal = false;   ///< the opening's chords move over the bass that stays (else they stay as well)
     /**
      * @brief The absolute pitch class of the chord's tone @p i at @p bar.
      * @param[in] bar  the bar
@@ -57,6 +66,18 @@ struct Harmony
      * @return its pitch class
      */
     int pc( int bar, int i ) const;
+    /**
+     * @brief The pitch class the bass stands on at @p bar: the chord's root, the tonic in the opening (25.12.2026).
+     * @param[in] bar  the bar
+     * @return its pitch class
+     */
+    int bassPc( int bar ) const;
+    /**
+     * @brief Whether the bass stays on the tonic under the chords at @p bar.
+     * @param[in] bar  the bar
+     * @return true in an opening whose chords move
+     */
+    bool pedalAt( int bar ) const { return m_pedal && bar < m_openBar; }
 };
 
 /**

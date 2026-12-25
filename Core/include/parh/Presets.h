@@ -1,29 +1,32 @@
 /**
  * @file Presets.h
- * @brief The factory sound presets (Phase 5b, PLAN 12): 1024 for every sound module -- the kick, the sub, a lane of
- *        the kit, the bass, the 303, the six polyphonic voices, the piano, the strings, the choir, the brass, the
- *        timpani, the effects and the granular cloud -- eighteen banks, 18 432 presets.
+ * @brief The factory sound presets (Phase 5b, PLAN 12): 1024 to 2176 for every sound module -- the kick, the sub, a lane
+ *        of the kit, the bass, the 303, the six polyphonic voices, the piano, the strings, the choir, the brass, the
+ *        timpani, the effects and the granular cloud -- eighteen banks, 490 groups, 31 360 presets.
  *
  * The user (29.09.2026): "Bitte achte auch wieder auf die Presets (wie bei den anderen Synth, möglichst 1024 pro
  * Modul) sowie genügend Modulationsmöglichkeiten in hinreichender Komplexität", and "Die Presets sollen beim Abspielen
  * natürlich auch entsprechend angezeigt werden".
  *
- * **How they are made** (the scheme of Ephemeris, Totality and Phosphene). A bank has sixteen groups, each an eight by
- * eight grid: the rows are the bank's eight adjectives from dark to bright, the columns the group's eight nouns, so every
+ * **How they are made** (the scheme of Ephemeris, Totality and Phosphene). A bank has sixteen groups or more (a set file
+ * keeps a sound by its index, so new groups come behind the others: PresetsPerGroup), each an eight by eight grid: the
+ * rows are the bank's eight adjectives from dark to bright, the columns the group's eight nouns, so every
  * name is two words, unique within its bank, and says where on the grid the sound lies. A group gives each knob it cares
  * about a range and an axis -- the row's ('A', mostly the brightness), the column's ('B', mostly the shape), a seeded
  * draw ('R') or a constant ('C') --, set in the knob's normalised space, so a logarithmic range spreads its eight steps
  * evenly to the ear; a knob can also draw from a list (a filter model, a family of risers). Its modulation recipes each
  * come with a chance and take the next free LFO and slot of the matrix (Modulation.h). The same index is always the
- * same sound. The source is `Tools/presets/bank_spec.py`; `Tools/presets/gen_bank.py` writes PresetBankData.inl.
+ * same sound. The source is `Tools/presets/bank_spec.py` (the first sixteen groups) and `bank_more.py` (the others);
+ * `Tools/presets/gen_bank.py` writes PresetBankData.inl, `Tools/presets/variety.py` measures how different they are.
  *
  * **What they leave alone.** A preset is the sound, not the mix: the level, the pan, the sends, the ducking, the trance
  * gate, the knobs the composer plays (the piano's pedal) and a lane's role and pattern stay where the mix and the
  * composer put them (presetLeaves). Each preset carries a measured trim (PresetTrims.inl: its loudness against the
- * module's default sound), the composer's offset on the level, so a change of sound does not jump in level.
+ * module's default sound), which the deck adds to the level (Deck::played): a change of sound does not jump in level, and
+ * the knob stays where the mix put it.
  *
  * **The composer's choice** (unit `sounds`, compose.pick_sounds): a group by its weights in the five styles against the
- * track's profile, cubed (a style's own groups carry it), then a row around the styles' brightness and any column; a
+ * track's profile, squared (a style's own groups carry it), then a row around the styles' brightness and any column; a
  * lane of the kit only among groups made for its role. The choice goes into
  * the score as a SoundPick and as the preset's knob settings at the track's start (a program change): the knobs show
  * it while it plays, and so does the plugin (Engine::soundsVersion).
@@ -46,13 +49,13 @@ struct SoundPreset
 {
     std::string m_group;             ///< its group (a submenu)
     std::string m_name;              ///< its name
-    int         m_groupIndex = -1;   ///< its group within the bank's sixteen
+    int         m_groupIndex = -1;   ///< its group within the bank
     float       m_style[5] = { 1.0f, 1.0f, 1.0f, 1.0f,
                                1.0f };   ///< its group's fit to Uplifting, Progressive, Dream House, Acid, Deep
     uint32_t    m_roles = 0;             ///< a kit lane's roles it is made for (bit PercRole), 0: any
     std::vector<std::pair<int, float>>
-          m_values;          ///< every knob it sets (all but presetLeaves), by index in the module
-    float m_trimDb = 0.0f;   ///< its loudness against the default sound, the composer's offset on the level
+          m_values;          ///< the knobs its group names, by index in the module (presetKnobs fills in the others)
+    float m_trimDb = 0.0f;   ///< its loudness against the default sound, which the deck adds to the level
 };
 
 /**
@@ -62,7 +65,8 @@ struct SoundPreset
  */
 bool hasPresets( ModuleE module );
 /**
- * @brief The factory presets of a module (1024; Poly by its instance). Built once per bank, thread-safe; empty without.
+ * @brief The factory presets of a module (its bank's groups times 64; Poly by its instance). Built once per bank,
+ *        thread-safe; empty without.
  * @param[in] module    the module
  * @param[in] instance  its instance
  * @return the presets, empty without a bank
@@ -75,6 +79,12 @@ const std::vector<SoundPreset> &factoryPresets( ModuleE module, int instance = 0
  * @return true when presets leave it alone
  */
 bool presetLeaves( ModuleE module, int k );
+/**
+ * @brief The level knob of a module with presets: what a preset's loudness trim (SoundPreset::m_trimDb) corrects.
+ * @param[in] module  the module
+ * @return the knob's index in the module, -1 for a module without presets
+ */
+int presetLevel( ModuleE module );
 /**
  * @brief The values a preset gives every knob it does not leave: its own, the defaults for the rest -- the whole sound,
  *        so a preset sounds the same whatever was loaded before.
@@ -92,6 +102,13 @@ std::vector<std::pair<int, float>> presetKnobs( ModuleE module, int instance, co
  * @param[in]     preset    the preset
  */
 void applyPreset( ParamStore &params, ModuleE module, int instance, const SoundPreset &preset );
+/**
+ * @brief Heals knobs a version up to 1.3.0 has saved (25.12.2026): it wrote each track's loudness trims onto the level
+ *        knobs, one on top of the other. A voice with the composer's sound on its knobs -- any knob of a preset off its
+ *        default -- gets its level's default back; one of which the file names only the level keeps it.
+ * @param[in,out] params  the knobs as they were saved
+ */
+void dropSavedTrims( ParamStore &params );
 /**
  * @brief The module's knobs that differ from their defaults, as `key=value` lines (a user preset); presetLeaves() knobs
  *        left out.
@@ -159,7 +176,7 @@ int bankUnknownKeys( std::string *first = nullptr );
 int bankIndex( ModuleE module, int instance );
 /** @brief Banks in all. */
 constexpr int PresetBanks = 18;
-/** @brief Presets per bank. */
-constexpr int PresetsPerBank = 1024;
+/** @brief Presets of a group: an eight by eight grid. */
+constexpr int PresetsPerGroup = 64;
 
 }   // namespace parh

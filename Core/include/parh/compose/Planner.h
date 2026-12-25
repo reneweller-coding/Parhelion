@@ -81,6 +81,7 @@ struct Plan
     int                         m_bassPattern = 0;                ///< BassPattern (Acid where the 303 carries the bass)
     std::vector<int>            m_miniBreaks;   ///< bars in which the kick rests (Dok. 6: "Kick raus fuer 1 Takt")
     std::vector<Vacuum>         m_vacuums;      ///< the silence before every drop (rule 5)
+    std::vector<ApproachE>      m_approaches;   ///< per section: how it leads into the drop behind it (else ROLL)
     /**
      * @brief The section of bar @p bar (index), -1 past the end.
      * @param[in] bar  the bar
@@ -174,6 +175,16 @@ Plan planTrackRewritten( const StyleProfile &prof, int bars, const UnitStreamT &
  * @return the plan
  */
 Plan planTrack( const StyleProfile &prof, int bars, uint64_t seed, bool mixable = false );
+
+/**
+ * @brief From which bar the voices play their second form (25.12.2026): the third stretch of beat -- a groove or a drop
+ *        after a break --, or 64 bars into the second where none comes before that.
+ *
+ * Not "the main drop": a performer's second "now" makes another drop the main one, and what has been played has to stay.
+ * @param[in] plan  the plan
+ * @return the bar, past the end where the track has one stretch only
+ */
+int secondFormBar( const Plan &plan );
 
 /**
  * @brief The share of @p plan's bars in breaks, breakdowns and builds.

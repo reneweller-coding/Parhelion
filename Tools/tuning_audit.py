@@ -282,6 +282,7 @@ def main():
     ap.add_argument("--synths", default=",".join(SYNTHS))
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--step", type=int, default=1, help="every nth preset only (a sample)")
+    ap.add_argument("--first", type=int, default=0, help="from this preset on (1024: the groups of bank_more.py)")
     ap.add_argument("--keep", action="store_true", help="keep the audio (1.4 GB a synth, in chunks)")
     ap.add_argument("--list", type=int, default=12, help="how many presets over a limit to name per synth")
     ap.add_argument("--strict", action="store_true", help="exit code 1 when a preset is over a limit")
@@ -304,7 +305,11 @@ def main():
             os.remove(base + ".f32")
         return rows
 
-    jobs = [(s, f) for s in synths for f in range(0, 1024, CHUNK)]
+    sys.path.insert(0, os.path.join(root, "Tools", "presets"))
+    import bank_more  # noqa: E402  (how many presets a bank has)
+
+    size = {b["label"]: 64 * (len(b["groups"]) + len(bank_more.MORE.get(b["label"], []))) for b in bank_more.BANKS}
+    jobs = [(s, f) for s in synths for f in range(a.first, size[s], CHUNK)]
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
         parts = list(pool.map(one, jobs))
     results = []

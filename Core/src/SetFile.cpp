@@ -7,6 +7,7 @@
  */
 #include "parh/SetFile.h"
 #include "parh/Params.h"
+#include "parh/Presets.h"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -19,7 +20,7 @@ bool saveSet( const char *path, const SetFile &set, const ParamStore &params )
 {
     std::ofstream f( path, std::ios::binary );
     if ( !f ) return false;
-    f << "# Parhelion set\n";
+    f << "# Parhelion set 2\n";   // 2: no loudness trims on the level knobs (dropSavedTrims)
     f << "seed=" << set.m_seed << "\n";
     char buf[64];
     std::snprintf( buf, sizeof( buf ), "%.9g", set.m_minutes );
@@ -54,10 +55,12 @@ bool loadSetText( const std::string &text, SetFile &set, ParamStore &params, std
     set = SetFile{};
     std::string line, paramText;
     int         n = 0;
+    bool        clean = false;   // the level knobs are the mix's and the hand's alone (format 2)
     while ( std::getline( f, line ) )
     {
         ++n;
         if ( !line.empty() && line.back() == '\r' ) line.pop_back();
+        if ( line.rfind( "# Parhelion set 2", 0 ) == 0 ) clean = true;
         if ( line.empty() || line[0] == '#' ) continue;
         auto value = [&]( size_t from ) { return line.substr( from ); };
         if ( line.rfind( "seed=", 0 ) == 0 )
@@ -86,7 +89,9 @@ bool loadSetText( const std::string &text, SetFile &set, ParamStore &params, std
     }
     params.resetDefaults();
     set.m_params = paramText;
-    return params.parseText( paramText, error );
+    const bool ok = params.parseText( paramText, error );
+    if ( !clean ) dropSavedTrims( params );
+    return ok;
 }
 
 }   // namespace parh

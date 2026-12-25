@@ -13,6 +13,7 @@
 #include <bitset>
 #include <cmath>
 #include <functional>
+#include <iterator>
 
 namespace parh
 {
@@ -331,6 +332,7 @@ DrumKit drawDrumKit( uint64_t seed, bool hats16 )
 struct BassLine
 {
     uint16_t m_mask = 0xEEEE;     ///< the bar's sixteenths, bit 0 the downbeat
+    uint16_t m_second = 0xEEEE;   ///< ... in the second bar of every pair (the same, or one beat leaning another way)
     uint16_t m_ending = 0xEEEE;   ///< ... in every fourth bar
     int      m_tone[8] = {};      ///< per sixteenth of two beats: 0 the root, 1 its octave, 2 the chord's fifth
     bool     m_pickup = false;    ///< the fourth bar's last note is the next chord's root
@@ -353,22 +355,39 @@ BassLine drawBassLine( BassPatternE pattern, uint64_t seed )
     r.seed( seed );
     BassLine l;
     if ( pattern == BassPatternE::ACID )
-    {   // the 303 carries the figure, the bass its off-beat
-        l.m_mask = l.m_ending = 0x4444;
+    {   // the 303 carries the figure; the bass its off-beat, in half of the tracks with a sixteenth more or an octave
+        static const uint16_t Under[4] = { 0x4444, 0xC444, 0x44C4, 0x6444 };   // ..x.; ..xx at 4; at 2; .xx. at 4
+        static const float    UnderWeights[4] = { 0.5f, 0.2f, 0.15f, 0.15f };
+        l.m_mask = l.m_second = Under[drawWeighted( UnderWeights, 4, r.uniform() )];
+        l.m_ending = r.uniform() < 0.5f ? static_cast<uint16_t>( ( l.m_mask & 0x0FFFu ) | 0xE000u ) : l.m_mask;
+        if ( r.uniform() < 0.4f ) l.m_tone[7] = 1;
         return l;
     }
     // The rhythm: the plain pattern for most, else one beat of the bar that leans the other way.
-    static const uint16_t Rolling[5] = { 0xEEEE, 0xCEEE, 0xEECE, 0xEAEE,
-                                         0x4A4A };                           // .xxx; ..xx at 4, at 2; .x.x; syncopated
-    static const uint16_t Gallop[4] = { 0xCCCC, 0xECCC, 0xCCEC, 0xACCC };    // ..xx; .xxx at 4, at 2; .x.x at 4
-    static const uint16_t Offbeat[4] = { 0x4444, 0xC444, 0xA444, 0xC4C4 };   // ..x.; ..xx at 4; .x.x at 4; at 2 and 4
-    static const float    Five[5] = { 0.6f, 0.13f, 0.1f, 0.07f, 0.1f }, Four[4] = { 0.5f, 0.2f, 0.15f, 0.15f };
+    static const uint16_t Rolling[6] = {
+        0xEEEE, 0xCEEE, 0xEECE, 0xEAEE, 0x4A4A, 0xA4A4
+    };   // .xxx; ..xx at 4, at 2; .x.x; two syncopated ones
+    static const uint16_t Gallop[4] = { 0xCCCC, 0xECCC, 0xCCEC, 0xACCC };   // ..xx; .xxx at 4, at 2; .x.x at 4
+    static const uint16_t Offbeat[5] = { 0x4444, 0xC444, 0xA444, 0xC4C4,
+                                         0x4848 };   // ..x.; ..xx at 4; .x.x at 4; at 2 and 4; ...x..x. twice
+    static const float    Six[6] = { 0.52f, 0.13f, 0.1f, 0.07f, 0.12f, 0.06f }, Four[4] = { 0.5f, 0.2f, 0.15f, 0.15f },
+                          Five[5] = { 0.46f, 0.18f, 0.13f, 0.13f, 0.1f };
     if ( pattern == BassPatternE::ROLLING )
-        l.m_mask = Rolling[drawWeighted( Five, 5, r.uniform() )];
+        l.m_mask = Rolling[drawWeighted( Six, 6, r.uniform() )];
     else if ( pattern == BassPatternE::GALLOP )
         l.m_mask = Gallop[drawWeighted( Four, 4, r.uniform() )];
     else
-        l.m_mask = Offbeat[drawWeighted( Four, 4, r.uniform() )];
+        l.m_mask = Offbeat[drawWeighted( Five, 5, r.uniform() )];
+    // The second bar of every pair (25.12.2026): in the bass lines of 152 whole trance pieces the main rhythm holds four
+    // bars of five, in ours it held all but every fourth. In two tracks of five one beat of it leans another way.
+    l.m_second = l.m_mask;
+    if ( r.uniform() < 0.4f )
+    {
+        static const uint16_t Beats[4] = { 0xE, 0xC, 0xA, 0x4 };
+        const int             q = 1 + 2 * r.below( 2 );   // the second or the fourth beat
+        l.m_second =
+            static_cast<uint16_t>( ( l.m_mask & ~( 0xFu << ( 4 * q ) ) ) | ( Beats[r.below( 4 )] << ( 4 * q ) ) );
+    }
     // The ending: the last beat filled or thinned.
     static const uint16_t Last[4] = { 0xE000, 0xC000, 0xA000, 0x4000 };
     l.m_ending = r.uniform() < 0.6f ? static_cast<uint16_t>( ( l.m_mask & 0x0FFFu ) | Last[r.below( 4 )] ) : l.m_mask;
@@ -381,6 +400,98 @@ BassLine drawBassLine( BassPatternE pattern, uint64_t seed )
     const int          t = drawWeighted( ToneWeights, 7, r.uniform() );
     std::copy( std::begin( Tones[t] ), std::end( Tones[t] ), l.m_tone );
     return l;
+}
+
+/** @brief A walking bass: a longer note in every beat of two bars, off the beat. */
+struct WalkLine
+{
+    int m_step[2][4] = {};     ///< the sixteenth of the beat it starts on (1 .. 3)
+    int m_length[2][4] = {};   ///< its length in sixteenths
+    int m_tone[2][4] = {};     ///< 0 the root, 1 its octave, 2 the chord's fifth
+};
+
+/**
+ * @brief Draws a walking bass: mostly on the "and", now and then a sixteenth early or late, the first note on the root;
+ *        the second bar keeps the first one's opening and answers it.
+ * @param[in] seed  the seed
+ * @return the two bars
+ */
+WalkLine drawWalk( uint64_t seed )
+{
+    Rng r;
+    r.seed( seed );
+    static const float Steps[3] = { 0.12f, 0.62f, 0.26f };
+    static const float Tones[3] = { 0.44f, 0.28f, 0.28f };
+    WalkLine           w;
+    for ( int bar = 0; bar < 2; ++bar )
+        for ( int q = 0; q < 4; ++q )
+        {
+            const int  step = 1 + drawWeighted( Steps, 3, r.uniform() );
+            const int  tone = q == 0 ? 0 : drawWeighted( Tones, 3, r.uniform() );
+            const int  length = r.uniform() < 0.5f ? 2 : 1;
+            const bool keep = bar == 1 && q < 2;
+            w.m_step[bar][q] = keep ? w.m_step[0][q] : step;
+            w.m_tone[bar][q] = keep ? w.m_tone[0][q] : tone;
+            w.m_length[bar][q] = keep ? w.m_length[0][q] : length;
+        }
+    return w;
+}
+
+/**
+ * @brief The spinning riff (ApproachE::SPIN; Iler 2011): over the last four bars before the drop the leading voice says its
+ *        own figure in ever shorter pieces -- half a bar, a beat, half a beat -- as a snare roll does with its strokes.
+ *        Every bar takes the piece from its own beginning, so the chord under it is its own.
+ * @param[in] c  the context: the plan, and the score it writes to
+ */
+void spinRiffs( const MelodyContext &c )
+{
+    const Plan         &plan = *c.m_plan;
+    Score              &sc = *c.m_score;
+    static const PartE  Order[] = { PartE::LEAD, PartE::PIANO, PartE::PLUCK, PartE::ACID, PartE::ARP };
+    static const double Unit[4] = { 2.0, 2.0, 1.0, 0.5 };
+    for ( size_t si = 0; si + 1 < plan.m_sections.size(); ++si )
+    {
+        const Section &s = plan.m_sections[si];
+        if ( plan.m_approaches[si] != ApproachE::SPIN || s.m_length < 16.0 ) continue;
+        const double from = s.m_beat + s.m_length - 16.0, to = s.m_beat + s.m_length;
+        // The first of the voices that plays there.
+        PartE riff = PartE::COUNT;
+        for ( PartE q : Order )
+        {
+            int count = 0;
+            for ( const NoteEvent &n : sc.m_notes )
+                count += n.m_part == q && n.m_voice == 0 && n.m_beat >= from - 1e-9 && n.m_beat < to - 1e-9;
+            if ( count < 6 ) continue;
+            riff = q;
+            break;
+        }
+        if ( riff == PartE::COUNT ) continue;
+        std::vector<NoteEvent> own;
+        const auto             inside = [&]( const NoteEvent &n )
+        { return n.m_part == riff && n.m_voice == 0 && n.m_beat >= from - 1e-9 && n.m_beat < to - 1e-9; };
+        std::copy_if( sc.m_notes.begin(), sc.m_notes.end(), std::back_inserter( own ), inside );
+        sc.m_notes.erase( std::remove_if( sc.m_notes.begin(), sc.m_notes.end(), inside ), sc.m_notes.end() );
+        for ( int bar = 0; bar < 4; ++bar )
+        {
+            const double b0 = from + 4.0 * bar, unit = Unit[bar];
+            // The piece begins with the bar's first note (a figure may enter on the and).
+            double first = b0 + 4.0;
+            for ( const NoteEvent &n : own )
+                if ( n.m_beat >= b0 - 1e-9 && n.m_beat < b0 + 4.0 - 1e-9 ) first = std::min( first, n.m_beat );
+            const double anchor = b0 + std::floor( ( first - b0 ) / unit + 1e-9 ) * unit;
+            for ( const NoteEvent &n : own )
+            {
+                if ( n.m_beat < anchor - 1e-9 || n.m_beat >= anchor + unit - 1e-9 || first >= b0 + 4.0 ) continue;
+                for ( double at = b0; at < b0 + 4.0 - 1e-9; at += unit )
+                {
+                    NoteEvent again = n;
+                    again.m_beat = at + ( n.m_beat - anchor );
+                    again.m_length = std::min( n.m_length, unit - ( n.m_beat - anchor ) );
+                    if ( !c.silent( again.m_beat, riff ) ) sc.m_notes.push_back( again );
+                }
+            }
+        }
+    }
 }
 
 }   // namespace
@@ -501,20 +612,55 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     // A crash on every drop's first beat; a tom fill in the last bar before a groove after a break (Dok. 3).
     for ( const Section &s : plan.m_sections )
         if ( s.m_kind == SectionKindE::DROP ) note( s.m_beat, 1.0, Crash, 49, 1.0f );
-    // The snare rolls: the build's last bars and a break's last four before a drop, quarters to thirty-seconds.
+    // The ways into a drop (ApproachE, 25.12.2026). The snare roll: the build's last bars and a break's last four before a
+    // drop, quarters to thirty-seconds; shorter where the riff spins or the arrival was a false one, with the kick over
+    // the last two bars, or none at all.
     for ( size_t si = 0; si + 1 < plan.m_sections.size(); ++si )
     {
         const Section &s = plan.m_sections[si];
         const Section &next = plan.m_sections[si + 1];
         if ( next.m_kind != SectionKindE::DROP || plan.m_beatless ) continue;
         if ( s.m_kind != SectionKindE::BUILD && s.m_kind != SectionKindE::BREAK ) continue;
-        const int endBar = static_cast<int>( ( s.m_beat + s.m_length ) / 4.0 );
-        const int bars = std::min( s.m_kind == SectionKindE::BUILD ? 8 : 4, static_cast<int>( s.m_length / 4.0 ) );
+        const ApproachE way = plan.m_approaches[si];
+        const int       endBar = static_cast<int>( ( s.m_beat + s.m_length ) / 4.0 );
+        const int       sectionBars = static_cast<int>( s.m_length / 4.0 );
+        if ( way == ApproachE::SWEEP )
+        {
+            note( 4.0 * ( endBar - std::min( 8, sectionBars ) ), 0.25, PartE::KICK, 36, 1.0f );
+            continue;
+        }
+        if ( way == ApproachE::TRICK )
+        {
+            // One bar's roll into the build's first beat, one kick on it -- and no hat behind it.
+            for ( int k = 0; k < 8; ++k )
+                note( s.m_beat - 4.0 + ( k < 4 ? 0.5 * k : 2.0 + 0.25 * ( k - 4 ) ), 0.1, Snare, 38,
+                      0.45f + 0.06f * static_cast<float>( k ), k );
+            note( s.m_beat, 0.25, PartE::KICK, 36, 1.0f );
+            note( s.m_beat, 1.0, Crash, 49, 0.9f );
+        }
+        const int longest = way == ApproachE::SPIN                                       ? 2
+                            : way == ApproachE::TRICK || s.m_kind == SectionKindE::BREAK ? 4
+                                                                                         : 8;
+        const int bars = std::min( longest, sectionBars );
         const int start = endBar - bars;
+        if ( way == ApproachE::KICK_ROLL )
+            for ( int step = 0; step < 32; ++step )   // eighths, then sixteenths
+            {
+                const int  bar = endBar - 2 + step / 16;
+                const bool strikes = step < 16 ? step % 2 == 0 : true;
+                if ( bar < start || !strikes || ( step % 4 == 0 && plan.at( bar, LayerE::KICK ) == LayerStateE::ON ) )
+                    continue;
+                note( 4.0 * bar + 0.25 * ( step % 16 ), 0.2, PartE::KICK, 36,
+                      0.62f + 0.01f * static_cast<float>( step ) );
+            }
         for ( int bar = start; bar < endBar; ++bar )
         {
             const double pos0 = static_cast<double>( bar - start ) / bars;
-            const double step = pos0 < 0.25 ? 1.0 : pos0 < 0.5 ? 0.5 : pos0 < 0.8 ? 0.25 : 0.125;
+            const double step = bars == 2 ? ( bar == start ? 0.25 : 0.125 )
+                                          : ( pos0 < 0.25  ? 1.0
+                                              : pos0 < 0.5 ? 0.5
+                                              : pos0 < 0.8 ? 0.25
+                                                           : 0.125 );
             for ( double t = 0.0; t < 4.0 - 1e-9; t += step )
             {
                 const double pos = ( bar - start + t / 4.0 ) / bars;
@@ -549,29 +695,63 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     const BassPatternE bassPat =
         static_cast<BassPatternE>( plan.m_bassPattern );   // the planner's (`bass`), which cast the 303
     writeAcid( mc, stream( "acid" ) );
-    const BassLine line = drawBassLine( bassPat, mixSeed( stream( "bass" ), 0x4C494E45ull ) );
+    // Three forms of the figure (25.12.2026; the transcribed pieces have 1.8 main rhythms, ours had one): the opening's --
+    // in half of the tracks with a rolling or a galloping bass the plain off-beat, so the drive is still to come --, the
+    // track's, and from the third stretch of beat on (secondFormBar) the same rhythm on other tones or a new one in half of them.
+    const uint64_t bassSeed = stream( "bass" );
+    const BassLine line = drawBassLine( bassPat, mixSeed( bassSeed, 0x4C494E45ull ) );   // "LINE"
+    BassLine       early = line, peak = line;
+    {
+        Rng br;
+        br.seed( mixSeed( bassSeed, 0x464F524Dull ) );   // "FORM"
+        const bool drive = bassPat == BassPatternE::ROLLING || bassPat == BassPatternE::GALLOP;
+        if ( drive && br.uniform() < 0.5f )
+            early = drawBassLine( BassPatternE::OFFBEAT, mixSeed( bassSeed, 0x4F50454Eull ) );   // "OPEN"
+        // (Under the 303 the last form may roll: the drive the acid pieces keep for their second half.)
+        const BassPatternE last =
+            bassPat == BassPatternE::ACID && br.uniform() < 0.5f ? BassPatternE::ROLLING : bassPat;
+        const BassLine other = drawBassLine( last, mixSeed( bassSeed, 0x5045414Bull ) );   // "PEAK"
+        const float    u = br.uniform();
+        if ( u < 0.25f || last != bassPat )
+            peak = other;
+        else if ( u < 0.55f )
+            std::copy( std::begin( other.m_tone ), std::end( other.m_tone ), peak.m_tone );
+    }
+    const WalkLine walk = drawWalk( mixSeed( bassSeed, 0x57414C4Bull ) );       // "WALK"
+    const WalkLine walkPeak = drawWalk( mixSeed( bassSeed, 0x57504541ull ) );   // "WPEA"
+    const int      peakBar = secondFormBar( plan );
+    int            bassOpens = plan.m_bars;
+    for ( size_t i = 1; i < plan.m_sections.size(); ++i )
+    {
+        const Section     &s = plan.m_sections[i];
+        const SectionKindE k = s.m_kind;
+        if ( k == SectionKindE::BREAK || k == SectionKindE::BREAKDOWN || k == SectionKindE::DROP )
+            bassOpens = std::min( bassOpens, static_cast<int>( s.m_beat / 4.0 ) );
+    }
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         const double b0 = 4.0 * bar;
-        const int    rootPc = harm.pc( bar, 0 );
+        const int    rootPc = harm.bassPc( bar );
         const int    sub = atOrAbove( rootPc, 28 ), mid = sub + 12;
         const bool   subOn = plan.at( bar, LayerE::SUB ) != LayerStateE::OFF;
         const bool   bassOn = plan.at( bar, LayerE::BASS ) != LayerStateE::OFF;
         // Beat q of the track's own bass figure (drawBassLine): its sixteenths, each on the root, the octave or the
         // chord's fifth; the fourth bar has its own ending, whose last note may already be the next chord's root.
-        auto figure = [&]( int at, int q, int root, double length )
+        auto figure = [&]( int at, int q, int root, double length, PartE part = PartE::BASS )
         {
-            const bool     ending = at % 4 == 3;
-            const uint16_t mask = ending ? line.m_ending : line.m_mask;
-            const int      fifth = ( ( harm.pc( at, 2 ) - harm.pc( at, 0 ) ) % 12 + 12 ) % 12;
+            const BassLine &form = at < bassOpens ? early : at >= peakBar ? peak : line;
+            const bool      ending = at % 4 == 3;
+            const uint16_t  mask = ending ? form.m_ending : at % 2 == 1 ? form.m_second : form.m_mask;
+            // (Over a bass that stays the chord's fifth is no fifth of it: the octave.)
+            const int fifth = harm.pedalAt( at ) ? 12 : ( ( harm.pc( at, 2 ) - harm.pc( at, 0 ) ) % 12 + 12 ) % 12;
             for ( int s = 0; s < 4; ++s )
             {
                 if ( ( ( mask >> ( 4 * q + s ) ) & 1u ) == 0 ) continue;
-                const int tone = line.m_tone[4 * ( q % 2 ) + s];
+                const int tone = form.m_tone[4 * ( q % 2 ) + s];
                 int       pitch = root + ( tone == 1 ? 12 : ( tone == 2 ? fifth : 0 ) );
-                if ( ending && line.m_pickup && q == 3 && s == 3 && at + 1 < plan.m_bars )
-                    pitch = atOrAbove( harm.pc( at + 1, 0 ), 28 ) + 12;
-                note( 4.0 * at + q + 0.25 * s, length, PartE::BASS, pitch, s == 2 ? 0.95f : 0.8f );
+                if ( ending && form.m_pickup && q == 3 && s == 3 && at + 1 < plan.m_bars )
+                    pitch = atOrAbove( harm.bassPc( at + 1 ), 28 ) + 12;
+                note( 4.0 * at + q + 0.25 * s, length, part, pitch, s == 2 ? 0.95f : 0.8f );
             }
         };
         for ( int q = 0; q < 4; ++q )
@@ -579,8 +759,12 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             const double beat = b0 + q;
             switch ( bassPat )
             {
-            case BassPatternE::OFFBEAT:
             case BassPatternE::ACID:
+                // (Under the 303 no bass plays but the sub: the figure is its own.)
+                if ( subOn ) figure( bar, q, sub, 0.22, PartE::SUB );
+                if ( bassOn ) figure( bar, q, mid, 0.22 );
+                break;
+            case BassPatternE::OFFBEAT:
                 if ( subOn ) note( beat + 0.5, 0.22, PartE::SUB, sub, 1.0f );
                 if ( bassOn ) figure( bar, q, mid, 0.22 );
                 break;
@@ -594,12 +778,20 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
                 // Longer notes with syncopes on the "and" of 2 and 4 (Dok. 3), the fifth and the octave on the way.
                 // The fifth is the chord's own (03.12.2026): a perfect fifth over a diminished chord (Dorian's vi,
                 // Phrygian's v) was a tritone against the pad's fifth (D#3 under G# B D in B Dorian).
-                static const double At[4] = { 0.5, 0.5, 0.5, 0.5 };
-                const int           fifth = ( ( harm.pc( bar, 2 ) - rootPc ) % 12 + 12 ) % 12;
-                const int           tone = q == 1 ? fifth : q == 3 ? 12 : 0;
-                const double        len = ( q == 1 || q == 3 ) ? 0.45 : 0.3;
-                if ( subOn ) note( beat + At[q], len, PartE::SUB, sub + ( tone == 12 ? 0 : tone == 7 ? 0 : 0 ), 1.0f );
-                if ( bassOn ) note( beat + At[q], len, PartE::BASS, mid + tone, q == 1 || q == 3 ? 0.95f : 0.8f );
+                // Each track walks its own two bars since 25.12.2026 (drawWalk); until then every bar of every
+                // Progressive and Deep track with this bass was the same one.
+                const WalkLine &w = bar >= peakBar ? walkPeak : walk;
+                const int       tone = w.m_tone[bar % 2][q];
+                const double    at = 0.25 * w.m_step[bar % 2][q], len = 0.25 * w.m_length[bar % 2][q];
+                const int       fifth =
+                    harm.pedalAt( bar ) ? 0 : ( ( harm.pc( bar, 2 ) - harm.pc( bar, 0 ) ) % 12 + 12 ) % 12;
+                if ( subOn ) note( beat + 0.5, std::min( 0.45, len ), PartE::SUB, sub, 1.0f );
+                if ( bassOn )
+                    note( beat + at, len, PartE::BASS,
+                          mid + ( tone == 1   ? 12
+                                  : tone == 2 ? fifth
+                                              : 0 ),
+                          q == 1 || q == 3 ? 0.95f : 0.8f );
                 break;
             }
             case BassPatternE::DRONE:
@@ -686,6 +878,8 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             bar += len;
         }
     }
+
+    spinRiffs( mc );
 
     // ------------------------------------------------------------------------------------------ the orchestra
     // Cinematic (PLAN 5.9, 6.6): the strings and the choir carry the main breakdown's full phrase -- chords from the
@@ -810,7 +1004,14 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         {
             // The riser over the build (or the break's last eight bars) or its last four, the reverse crash into the
             // drop, the impact on it.
-            const double rise = std::min( prevS.m_length, longRise ? 32.0 : 16.0 );
+            const ApproachE way = plan.m_approaches[si - 1];
+            const double    rise = std::min( prevS.m_length, longRise || way == ApproachE::SWEEP ? 32.0 : 16.0 );
+            if ( way == ApproachE::SWEEP ) fx( SfxTypeE::SWEEP, s.m_beat - rise, rise, 0.8f );
+            if ( way == ApproachE::TRICK )
+            {
+                fx( SfxTypeE::REVERSE_CRASH, prevS.m_beat - 4.0, 4.0, 0.75f );
+                fx( SfxTypeE::IMPACT, prevS.m_beat, 4.0, 0.8f );
+            }
             fx( SfxTypeE::RISER, s.m_beat - rise, rise, 0.9f );
             fx( SfxTypeE::REVERSE_CRASH, s.m_beat - 4.0, 4.0, 0.85f );
             fx( SfxTypeE::IMPACT, s.m_beat, 4.0, 1.0f );
@@ -861,10 +1062,9 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     auto polyId = [&]( PolyInstanceE i, int param ) { return p.id( ModuleE::POLY, static_cast<int>( i ), param ); };
 
     // The sounds (Phase 5b, Presets.h; unit `sounds`): a factory preset for every synth, by the profile's styles -- a
-    // lane of the kit by its role --, as a program change at the track's start (the SoundPick, the preset's knobs, its
-    // level corrected by its trim); the style's own settings below come after and win where they meet.
+    // lane of the kit by its role --, as a program change at the track's start (the SoundPick, the preset's knobs; its
+    // loudness trim the deck adds, Deck::played); the style's own settings below come after and win where they meet.
     const bool pickSounds = p.getBool( p.id( ModuleE::COMPOSE, 0, compose::PICK_SOUNDS ) );
-    float      trimCloud = 0.0f;
     {
         Rng ps;
         ps.seed( mixSeed( stream( "sounds" ), 0x50524553ull ) );   // "PRES"
@@ -872,21 +1072,19 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         {
             ModuleE m_m;
             int     m_instance;
-            int     m_level;
         };
-        std::vector<Pick> picks = { { ModuleE::KICK, 0, kick::LEVEL },
-                                    { ModuleE::SUB, 0, sub::LEVEL },
-                                    { ModuleE::BASS, 0, synth::LEVEL },
-                                    { ModuleE::ACID, 0, synth::LEVEL } };
-        for ( int i = 0; i < PolyInstances; ++i ) picks.push_back( { ModuleE::POLY, i, poly::LEVEL } );
-        picks.push_back( { ModuleE::PIANO, 0, piano::LEVEL } );
-        picks.push_back( { ModuleE::STRINGS, 0, strings::LEVEL } );
-        picks.push_back( { ModuleE::CHOIR, 0, choir::LEVEL } );
-        picks.push_back( { ModuleE::BRASS, 0, brass::LEVEL } );
-        picks.push_back( { ModuleE::TIMPANI, 0, timpani::LEVEL } );
-        picks.push_back( { ModuleE::SFX, 0, sfx::LEVEL } );
-        picks.push_back( { ModuleE::CLOUD, 0, cloud::LEVEL } );
-        for ( int l = 0; l < PercLanes; ++l ) picks.push_back( { ModuleE::PERC, l, perc::LEVEL } );
+        std::vector<Pick> picks = {
+            { ModuleE::KICK, 0 }, { ModuleE::SUB, 0 }, { ModuleE::BASS, 0 }, { ModuleE::ACID, 0 }
+        };
+        for ( int i = 0; i < PolyInstances; ++i ) picks.push_back( { ModuleE::POLY, i } );
+        picks.push_back( { ModuleE::PIANO, 0 } );
+        picks.push_back( { ModuleE::STRINGS, 0 } );
+        picks.push_back( { ModuleE::CHOIR, 0 } );
+        picks.push_back( { ModuleE::BRASS, 0 } );
+        picks.push_back( { ModuleE::TIMPANI, 0 } );
+        picks.push_back( { ModuleE::SFX, 0 } );
+        picks.push_back( { ModuleE::CLOUD, 0 } );
+        for ( int l = 0; l < PercLanes; ++l ) picks.push_back( { ModuleE::PERC, l } );
         for ( const Pick &k : picks )
         {
             const int role = k.m_m == ModuleE::PERC ? p.getInt( p.id( ModuleE::PERC, k.m_instance, perc::ROLE ) ) : -1;
@@ -899,16 +1097,6 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             const int base = p.base( k.m_m, k.m_instance );
             for ( const auto &[knobIndex, value] : presetKnobs( k.m_m, k.m_instance, sp ) )
                 sc.m_knobs.push_back( KnobSet{ 0.0, base + knobIndex, value, 0 } );
-            if ( k.m_m == ModuleE::CLOUD )
-            {
-                trimCloud = sp.m_trimDb;
-                continue;
-            }   // (its level is the style's, below)
-            const int level = base + k.m_level;
-            sc.m_knobs.push_back( KnobSet{
-                0.0, level,
-                std::clamp( p.get( level ) + sp.m_trimDb, p.desc( level ).m_minValue, p.desc( level ).m_maxValue ),
-                0 } );
         }
     }
 
@@ -1182,7 +1370,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             lastPan = q;
         }
         knob( p.id( ModuleE::CLOUD, 0, cloud::LEVEL ),
-              -15.0f + trimCloud );   // (at -8 dB the correlation fell to 0.4, Tools/calibrate.py)
+              -15.0f );   // (at -8 dB the correlation fell to 0.4, Tools/calibrate.py)
         const float size = 220.0f + 200.0f * dr2.uniform(), density = 8.0f + 10.0f * dr2.uniform();
         if ( !pickSounds )
         {
@@ -1193,7 +1381,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     else if ( mc.m_piano )
     {
         knob( p.id( ModuleE::CLOUD, 0, cloud::LEVEL ),
-              -16.0f + trimCloud );   // a breath of it under the piano (Dream House)
+              -16.0f );   // a breath of it under the piano (Dream House)
     }
 
     // The loudness mark: the main drop.
@@ -1226,7 +1414,10 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         info->m_firstLeadBar = plan.m_firstLeadBar;
         info->m_keyChangeBar = harm.m_changeBar;
         info->m_progression = ProgressionNames[harm.m_progression];
+        info->m_loopShape = LoopShapeNames[harm.m_shape];
+        info->m_openBar = harm.m_openBar;
         info->m_bass = BassPatternNames[static_cast<int>( bassPat )];
+        info->m_approaches = plan.m_approaches;
         info->m_camelot = camelotLabel( key, scale == static_cast<int>( ScaleE::IONIAN ) );
         info->m_beatless = plan.m_beatless;
         // Where a DJ needs to know: the intro's end, the bass's entry, the outro, every breakdown and break.

@@ -823,6 +823,19 @@ liegt mehr als 15 dB unter dem Median seines Synths.
   Prüfung für Bass, Schlagzeug, Lead und Pluck: `varietycheck` (Tools/varietycheck.py) zählt je Stimme die Rhythmen, die
   zwölf Seeds untereinander haben.
 
+  **Die Form (25.12.2026, `docs/research/Form-und-Literatur-2026-12-25.md`).** An 155 ganzen Trance-Stücken gemessen, spielte
+  Parhelion zu wörtlich: ein Basstakt und eine Schleife vom ersten bis zum letzten Takt. Jetzt steht die Eröffnung meist auf
+  dem Grundton (`openingEnd`), die Akkorde liegen in sieben Formen (`LoopShapeE`) und zwei Geschwindigkeiten (`m_slow`) über
+  der Schleife, der Bass hat drei Formen (`secondFormBar`), der gehende Bass eigene Takte (`drawWalk`), der Lead einen zweiten
+  Halbtakt, einen gehaltenen Schlusston und eine neue Antwort im letzten Drop, die 303 einen zweiten Riff. Pluck, Arp und Stab
+  ziehen aus gewichteten Rhythmen (2500 Dateien, nur Häufigkeiten). Feste Prüfung: `testForm` und `formcheck`.
+
+  **Die Wege in den Drop (25.12.2026, nach Iler 2011).** Bis dahin führte jeder Aufbau mit demselben Snare-Wirbel in den Drop.
+  Jetzt zieht jeder Abschnitt vor einem Drop einen von fünf Wegen (`ApproachE`, Gewichte je Stil in `m_approaches`, eigener
+  Strom "WAYS"): Wirbel, Wirbel mit rollender Kick, Sweep ohne Schlagzeug, kreisendes Riff, falsche Ankunft (nur nach einem
+  Breakdown). Bei der rollenden Kick dauert die Stille vor dem Drop höchstens zwei Schläge, sonst fiele ihr letzter Takt weg.
+  `parh_render --plan` nennt die Wege ("into the drops"), `testForm` prüft, dass jeder vorkommt und spielt, was er heißt.
+
 *Mehr Klänge:* Die Gruppen werden nach dem Quadrat ihres Gewichts gezogen (vorher der dritten Potenz), die Helligkeit
 breiter, und Acid hat für Lead, Pad und Pluck mehr Gruppen zur Wahl.
 
@@ -1690,10 +1703,10 @@ pluginval Strenge 10, Handbuch, Installer, Zip); Quest über `Quest/`.
 ## 12. Parameter, Presets und Modulation
 
 **Presets** (Vorgabe des Nutzers, 29.09.2026: "möglichst 1024 pro Modul", "beim Abspielen natürlich auch entsprechend
-angezeigt"). Eine Bank je Klangmodul, 16 Gruppen zu 64 Presets auf einem Raster von acht Adjektiven (dunkel bis hell) und
+angezeigt"). Eine Bank je Klangmodul, anfangs 16 Gruppen zu 64 Presets auf einem Raster von acht Adjektiven (dunkel bis hell) und
 acht Nomen der Gruppe (Ephemeris, Totality, Phosphene), erzeugt aus `Tools/presets/bank_spec.py` (Phosphene) nach
 `PresetBank.cpp`: Kick, Sub, Kit-Lanes (je Rolle), Bass, 303, Lead, Counter, Pluck, Arp, Pad, Stab, Piano, Streicher,
-Chor, Blech, Pauken, FX, Wolke — 18 Bänke, 18 432 Presets, aus den Rezepturen von 2.6 und durch die Fenster von Dok. 7
+Chor, Blech, Pauken, FX, Wolke — 18 Bänke, zuerst 18 432 Presets, aus den Rezepturen von 2.6 und durch die Fenster von Dok. 7
 geprüft. Eine Gruppe gibt jedem Knopf, den sie kennt, einen Bereich und eine Achse (das Adjektiv: meist die Helligkeit,
 das Nomen: meist die Form, oder ein Zufallszug), dazu Filtermodell und Modulation aus ihren Rezepten (Vibrato,
 Filterfahrt, PWM, Wavetable-Scan, Tremolo, Schwellung des Bogendrucks, Vokalwandern ...) und ihr Gewicht je Stil. Ein
@@ -1702,6 +1715,32 @@ bleiben stehen (presetLeaves). Je Preset ein gemessener Pegelausgleich gegen die
 ein Wechsel nicht springt; jedes Preset endlich, ohne Denormale, im Pegelfenster, jeder Name in seiner Bank eindeutig.
 Beim Piano gehören die Entwurfsknöpfe (Instrument bis Condition) zum Preset; den Entwurf rechnet der Nebenfaden, wenn
 der Track lädt.
+
+**Zwei Drittel mehr Klänge (25.12.2026,** Auftrag: "noch deutlich mehr, jeweils den an die Genres angepasste Presets"**).**
+202 weitere Gruppen in siebzehn der achtzehn Bänke, zusammen 490 Gruppen und 31 360 Presets. Sie stehen in
+`Tools/presets/bank_more.py` und hängen hinter den alten: Ein Index bleibt derselbe Klang, die Bänke sind seither
+verschieden groß (`PresetsPerGroup`, `Trims`). Neu ist vor allem, was der Komponist in Dutzenden Tracks vorher nicht
+hatte: zwölf gezeichnete Wavetables hinter der Bibliothek (`WaveTableDrawn.cpp`: Orgel, Glocke, Stufen, Rohrblatt, Sopran,
+Knurren, Faltung, FM, Treppe, zwei Sägen, Saite, Obertöne), das tiefpassgesteuerte Tor als Pluck, Gleiten, Radio, Phaser
+und Flanger, Filz- und Tremolobässe, die 303 mit Hand am Filter, gedämpfte Klaviere, Vinyl- und Gate-Schlagzeug.
+Ob eine Gruppe wirklich anders klingt, misst `Tools/presets/variety.py` am Klang selbst (84 Halbtonbänder und 24 Maße der
+Bewegung aus `testPresetBank`, PARH_BANK_FEATURES); Gruppen, die einer alten zu nahe standen, wurden nachgeschärft. Zwei
+Tracks eines Stils teilen sich eine Klanggruppe jetzt halb so oft (Lead 10 → 5 %, Stab in Acid 33 → 8 %).
+
+*Was ein Schlagzeugpreset nicht nennt, gehört der Spur* (25.12.2026, ein Fehler seit der ersten Bank). `build()` rechnet
+alle Presets auf den Knöpfen der ersten Spur aus, der geschlossenen Hi-Hat, und schrieb in jedes auch deren
+Grundeinstellung hinein: Tiefensperre bei 3 kHz, volles Metallrauschen. Toms, Congas, Snares, Rides und Becken klangen
+deshalb wie dünne Hi-Hats, und ihr Pegelausgleich hob sie dafür um bis zu 24 dB. Jetzt trägt ein Preset nur, was seine Gruppe
+nennt; den Rest gibt `presetKnobs` aus den Grundwerten der Spur, auf der es spielt. Gemessen wird jedes auf seiner eigenen
+Spur, gegen deren Standardklang und so oft angeschlagen, wie ihre Rolle spielt.
+
+*Der Pegelausgleich gehört zum Klang, nicht auf den Regler* (25.12.2026). Der Komponist schrieb ihn auf den Pegelknopf der
+Stimme: Knopfstand plus Ausgleich. Im Plugin stehen auf den Knöpfen aber die Werte des letzten Tracks, und so wuchs er von
+Track zu Track, nach elf Tracks standen der Bass 54 und der Chor 29 dB daneben; die Lautheitsregelung fängt höchstens 10
+davon. Jetzt steht der Ausgleich nur im Preset. Das Deck schlägt ihn aus dem `SoundPick` nach und rechnet ihn beim Spielen
+dazu (`Deck::played`), der Regler bleibt, wo Mischung oder Hand ihn hinstellen. Ein von Hand gewähltes Preset bringt seinen
+eigenen mit (`Engine::setPresetTrim`), bis der nächste Track beginnt; Vorhören, Rückgängig und gespeicherte Klänge führen ihn
+mit. `testComposeAgain` komponiert zehn Tracks einmal von frischen Knöpfen und einmal von denen des Vorgängers: gleiche Sätze.
 
 **Die Wahl des Komponisten**: je Track und Synth eine Gruppe nach den Stilgewichten des (gemorphten) Profils, dann eines
 ihrer Presets (Einheit `sounds`, compose.pick_sounds; mit compose.use_ratings wiegen die Bewertungen des Spielers mit),

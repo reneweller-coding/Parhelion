@@ -144,6 +144,7 @@ const char *const PolyFilterModelNames[VoiceFilterModels] = {
 const char *const WaveTableNames[] = {
     "Classic", "Vocal", "Glass", "PWM", "Sync", "Formant Saw",
 #include "parh/synth/WaveTableList.inl"
+    "Organ", "Bell", "Steps", "Reed", "Soprano", "Growl", "Fold", "FM Stack", "Stairs", "Saw Pair", "String", "Overtone"
 };
 #undef PARH_WT
 static_assert( sizeof( WaveTableNames ) / sizeof( WaveTableNames[0] ) == NumWaveTables,

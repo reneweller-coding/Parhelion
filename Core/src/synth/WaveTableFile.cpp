@@ -459,7 +459,7 @@ void resetWaveTableLibrary()
 
 bool waveTableIsLibrary( int index )
 {
-    return index >= NumBuiltinWaveTables && index < NumWaveTables;
+    return index >= NumBuiltinWaveTables && index < FirstDrawnWaveTable;
 }
 
 bool waveTableLoaded( int index )
@@ -483,7 +483,7 @@ void ensureWaveTables( const int *indices, int count )
     for ( int i = 0; i < count && !missing; ++i )
     {
         const int idx = indices[i];
-        if ( idx >= NumBuiltinWaveTables && idx < NumWaveTables )
+        if ( idx >= NumBuiltinWaveTables && idx < FirstDrawnWaveTable )
             missing = !lib.m_entry[idx - NumBuiltinWaveTables].m_ready.load( std::memory_order_acquire );
     }
     if ( !missing ) return;
@@ -491,7 +491,7 @@ void ensureWaveTables( const int *indices, int count )
     for ( int i = 0; i < count; ++i )
     {
         const int idx = indices[i];
-        if ( idx >= NumBuiltinWaveTables && idx < NumWaveTables ) buildSlot( lib, idx - NumBuiltinWaveTables );
+        if ( idx >= NumBuiltinWaveTables && idx < FirstDrawnWaveTable ) buildSlot( lib, idx - NumBuiltinWaveTables );
     }
 }
 
@@ -541,8 +541,9 @@ size_t waveTableLibraryBytes()
 const WaveTable &waveTable( int index )
 {
     if ( index < NumBuiltinWaveTables ) return builtinWaveTable( index );
-    const int i = index < NumWaveTables ? index - NumBuiltinWaveTables : NumLibraryWaveTables - 1;
+    if ( index >= FirstDrawnWaveTable ) return drawnWaveTable( index - FirstDrawnWaveTable );
     if ( NumLibraryWaveTables <= 0 ) return builtinWaveTable( 0 );
+    const int           i = index - NumBuiltinWaveTables;
     const LibraryEntry &e = library().m_entry[i];
     // Acquire pairs with buildSlot()'s release store. Never builds here: this runs on the audio
     // thread, where an allocation or a file read would be a fault, so a table that has not been

@@ -97,7 +97,7 @@ while they arrive. `audio=0` leaves the headset silent, so only the computer pla
 
 The panel is head-locked (yaw only) and drawn as points: the logo, the track (or the set and its track), style and
 form, the section and the bar, key, scale and Camelot label, the lead's and the pad's preset (the composer chooses one
-of 1024 per synth for every track, as in the plugin), the time and the tempo, the level, the filter and the throw, KICK
+of 1024 to 2176 per synth for every track, as in the plugin), the time and the tempo, the level, the filter and the throw, KICK
 OUT while the kick is out, a pending "now" and the bar it lands on, four beat lamps.
 
 **The parhelion in the sky** (the logo at the size of a room): 3 m ahead and 1.3 m above the eyes where the session

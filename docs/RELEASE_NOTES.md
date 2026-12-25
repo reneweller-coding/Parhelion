@@ -2,6 +2,33 @@
 
 ## 1.4.0 (16.10.2026, not released)
 
+**Pieces that open, and bring something new** (25.12.2026). Measured on 155 transcribed trance pieces, ours repeated
+themselves too literally: one bass bar and one chord loop from the first bar to the last. Most tracks now open on the tonic
+and take their loop with the first break; chords last one bar or two and change unevenly; the bass has an opening, a figure
+and a second form, the walking bass its own two bars. Leads have a second rhythm, a held last note and an answer nobody has
+heard yet in the last drop; the 303 has a second riff, and the drop brings the first one back. Pluck, arp and stab choose
+among the rhythms trance really uses.
+
+**Five ways into a drop** (25.12.2026). Every build used to end in the same snare roll. Now a drop is reached with the roll,
+with the kick rolling over its last two bars, with a sweep and no drums at all, with a riff that spins in ever shorter
+circles, or after a false arrival: one kick and one crash where everybody expects the drop, and then the real build.
+
+**Two thirds more sounds** (25.12.2026). 202 new groups in seventeen of the eighteen banks, 31 360 presets where there were
+18 432: organs, reeds, bells, vowels and growls from twelve new drawn wavetables, plucks from a low pass gate, slide and
+radio leads, phased and flanged pads, tremolo and felt basses, Siberian and hands-on 303s, upright and damped pianos,
+ensembles, whispering choirs, vinyl and gated drums. Two tracks of a style now share a sound group half as often. The first
+1024 of every bank stay what they were, so old sets sound as before.
+
+**A kit with bodies again** (25.12.2026, a fault in every version up to 1.3.0). Each percussion preset also carried the
+closed hat's low cut and noise, whatever drum it was for, so toms, congas, snares, rides and crashes sounded thin. A
+preset now sets what its group is about and leaves the rest to its lane.
+
+**Tracks that start where they should** (25.12.2026, a fault in every version up to 1.3.0). In the plugin the loudness
+correction of the chosen presets stood on the level faders and added up with every new track: after ten of them the bass
+could be 50 dB off. The correction is part of the sound now and the faders stay where the mix or your hand puts them.
+Projects and sets saved by an older version are put right as they are opened: the levels of the voices go back to their
+defaults.
+
 **In tune, and melodies that come back** (23.12.2026). The lead and the piano keep clear of the pad: a stressed or held
 note is a tone of the chord or at least a whole tone from it, so Dream House, where two voices ground on each other for
 6.7 per cent of a track, is at 0.3. The hook returns as it was, its answer in the same rhythm; Progressive and Deep have a

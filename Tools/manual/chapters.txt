@@ -170,9 +170,9 @@ breaks and the Perform page's throw send into.
 
 == Sounds and presets | | - ==
 
-Every synth has 1024 factory presets: the kick, the sub, the kit (by role), the bass, the 303, each of the six voices
+Every synth has 1024 to 2176 factory presets: the kick, the sub, the kit (by role), the bass, the 303, each of the six voices
 of the supersaw synthesiser (lead, counter, pluck, arp, pad, stab), the piano, the strings, the choir, the brass, the
-timpani, the effects and the grain cloud -- 18 banks, 18 432 sounds. Each bank has sixteen groups -- "Anthem Supersaw",
+timpani, the effects and the grain cloud -- 18 banks, 31 360 sounds. Each bank has sixteen to thirty-four groups -- "Anthem Supersaw",
 "Classic 303", "Gated Pad", "Concert Grand" -- and each group sixty-four presets on an eight by eight grid: the
 rows an adjective from dark to bright, the columns a noun of the group's own, so the name tells where on the grid a
 sound lies. A preset is the sound with its modulation, not the mix: levels, sends, the pump and the notes stay where
@@ -180,7 +180,7 @@ the mix and the composer put them. Each preset's loudness against the default so
 trims it by that amount.
 
 For every track the composer chooses a preset per synth (Composer's Sounds, compose.pick_sounds): a group by how well
-it suits the track's style -- the weights cubed, so that an Uplifting lead is mostly a supersaw --, a lane of the kit
+it suits the track's style -- the weights squared, so that an Uplifting lead is mostly a supersaw --, a lane of the kit
 only among the groups made for its role, and in the group a row around the style's brightness (Uplifting brighter,
 Deep darker) and a column at random. The style then holds a few knobs in its own range. Reroll sounds draws other
 presets and leaves the notes as they are.

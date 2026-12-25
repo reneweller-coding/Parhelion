@@ -473,10 +473,10 @@ int main( int argc, char **argv )
                                         ")"
                                   : "" );
                 std::printf( "%s\n", bal.c_str() );
-                static const char *const ToneNames[ToneBands] = { "20-60", "60-150", "150-400", "400-2k", "2k-5k",
-                                                                   "5k-16k" };
-                std::string tone = "tone (dB of the drop's power; trim):";
-                char        buf[48];
+                static const char *const ToneNames[ToneBands] = { "20-60",  "60-150", "150-400",
+                                                                  "400-2k", "2k-5k",  "5k-16k" };
+                std::string              tone = "tone (dB of the drop's power; trim):";
+                char                     buf[48];
                 for ( size_t k = 0; k < static_cast<size_t>( ToneBands ); ++k )
                 {
                     std::snprintf( buf, sizeof buf, " %s %.1f (%+.1f)", ToneNames[k], r.m_bands[k], r.m_tone[k] );
@@ -492,15 +492,16 @@ int main( int argc, char **argv )
                      score.m_tempo.secondsAt( score.m_lengthBeats ) / 60.0 );
         if ( !study )
             std::printf(
-                "%s, %s form; %s, bass %s; %s; main drop at bar %d, breakdown at bar %d, the lead from bar %d%s%s\n",
+                "%s, %s form; %s (%s, from bar %d), bass %s; %s; main drop at bar %d, breakdown at bar %d, the lead "
+                "from bar %d%s%s\n",
                 info.m_style.c_str(),
                 info.m_form == FormTemplateE::ANTHEM    ? "anthem"
                 : info.m_form == FormTemplateE::DREAM   ? "dream"
                 : info.m_form == FormTemplateE::ACID    ? "acid"
                 : info.m_form == FormTemplateE::PLATEAU ? "plateau"
                                                         : "drift",
-                info.m_progression.c_str(), info.m_bass.c_str(), info.m_camelot.c_str(), info.m_mainDropBar,
-                info.m_breakdownBar, info.m_firstLeadBar,
+                info.m_progression.c_str(), info.m_loopShape.c_str(), info.m_openBar, info.m_bass.c_str(),
+                info.m_camelot.c_str(), info.m_mainDropBar, info.m_breakdownBar, info.m_firstLeadBar,
                 info.m_keyChangeBar >= 0 ? ( ", key change at bar " + std::to_string( info.m_keyChangeBar ) ).c_str()
                                          : "",
                 info.m_orchestra ? "; the orchestra" : "" );
@@ -516,6 +517,15 @@ int main( int argc, char **argv )
             }
         }
         printPlan( score );
+        if ( !study )
+        {
+            std::printf( "into the drops:" );
+            for ( size_t i = 0; i + 1 < score.m_sections.size() && i < info.m_approaches.size(); ++i )
+                if ( score.m_sections[i + 1].m_kind == SectionKindE::DROP )
+                    std::printf( " bar %d %s;", static_cast<int>( score.m_sections[i + 1].m_beat / 4.0 ),
+                                 ApproachNames[static_cast<int>( info.m_approaches[i] )] );
+            std::printf( "\n" );
+        }
         if ( !midi.empty() )
         {
             if ( !writeMidiFile( score, midi.c_str(), "Parhelion", &p ) )

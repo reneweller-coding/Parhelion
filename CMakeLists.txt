@@ -62,6 +62,7 @@ if(PARH_BUILD_TOOLS)
     family_harmonycheck(parh_render)   # how much of the scores grates (Tools/harmonycheck.py, 23.12.2026)
     family_melodycheck(parh_render)
     family_varietycheck(parh_render)
+    family_formcheck(parh_render)   # what comes back and what is new (Tools/formcheck.py, 25.12.2026)
     add_subdirectory(Tools/pianoprobe)
     add_subdirectory(Tools/orchprobe)
     # Every preset against the pitch of its note (Tools/tuning_audit.py).

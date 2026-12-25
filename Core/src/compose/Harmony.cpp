@@ -72,7 +72,47 @@ const Turn Turns[Progressions] = {
     { 3, 4, 2 },   // iv-VI-i-v; ii-IV-vi-iii
 };
 
+/** @brief A loop's shape: which of its four chords stands in each of eight units, and after how many it comes round. */
+struct Shape
+{
+    int m_step[8];   ///< the chord of the loop, 0-based, in each unit
+    int m_units;     ///< the units of one pass (4 or 8)
+    int m_absent;    ///< the chord this shape holds back (-1: none); the turn brings it
+};
+/** @brief The shapes, in the order of LoopShapeE. */
+const Shape Shapes[LoopShapes] = {
+    { { 0, 1, 2, 3, 0, 1, 2, 3 }, 4, -1 },   // even
+    { { 0, 0, 2, 3, 0, 0, 2, 3 }, 4, 1 },    // held
+    { { 0, 1, 1, 3, 0, 1, 1, 3 }, 4, 2 },    // middle
+    { { 0, 1, 3, 3, 0, 1, 3, 3 }, 4, 2 },    // late
+    { { 0, 0, 1, 1, 2, 2, 3, 3 }, 8, -1 },   // broad
+    { { 0, 0, 0, 1, 2, 2, 2, 3 }, 8, -1 },   // pedal
+    { { 0, 1, 1, 1, 2, 3, 3, 3 }, 8, -1 },   // short
+};
+
+/**
+ * @brief The first bar of the first break or breakdown of @p plan, where the loop opens, bar 80 at the latest (a bar, not a
+ *        share of the length: a performer's "now" changes the length and must not touch what has been played).
+ * @param[in] plan  the plan
+ * @return the bar
+ */
+int openingEnd( const Plan &plan )
+{
+    const int most = std::min( 80, plan.m_bars );
+    for ( size_t i = 1; i < plan.m_sections.size(); ++i )
+        if ( plan.m_sections[i].m_kind == SectionKindE::BREAK || plan.m_sections[i].m_kind == SectionKindE::BREAKDOWN )
+            return std::min( most, static_cast<int>( plan.m_sections[i].m_beat / 4.0 ) );
+    return most;
+}
+
 }   // namespace
+
+int Harmony::bassPc( int bar ) const
+{
+    if ( !pedalAt( bar ) ) return pc( bar, 0 );
+    const size_t b = static_cast<size_t>( std::clamp( bar, 0, static_cast<int>( m_shift.size() ) - 1 ) );
+    return ( ( m_key + m_shift[b] ) % 12 + 12 ) % 12;
+}
 
 int Harmony::pc( int bar, int i ) const
 {
@@ -126,11 +166,25 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
     if ( h.m_progression == static_cast<int>( ProgressionE::LIFT ) )
         h.m_progression = static_cast<int>( ProgressionE::ANTHEM );
     // The breakdown's progression: the same, or the melancholic one (the piano's), now and then.
-    const int  breakProg = r.uniform() < 0.3f ? static_cast<int>( ProgressionE::MELANCHOLY ) : h.m_progression;
+    int        breakProg = r.uniform() < 0.3f ? static_cast<int>( ProgressionE::MELANCHOLY ) : h.m_progression;
     const bool major = scale == static_cast<int>( ScaleE::IONIAN );
     const bool acid = prof.m_barsPerChord >= 16;
     auto       degreeOf = [&]( int prog, int step )
     { return major ? MajorDegrees[prog][step % 4] : ProgressionDegrees[prog][step % 4]; };
+    // The loop's shape, and the breakdown's own loop in one track of six more (25.12.2026).
+    Rng g;
+    g.seed( mixSeed( seed, 0x53484150ull ) );   // "SHAP"
+    h.m_shape = acid ? 0 : drawWeighted( prof.m_shapes.data(), LoopShapes, g.uniform() );
+    const Shape &shape = Shapes[h.m_shape];
+    // A chord lasts twice as long in some of the tracks: of the real pieces' four-bar groups 17 in 100 hold two chords for
+    // two bars each, 7 have four chords, and at 136 to 150 BPM the root changes in one bar of three.
+    h.m_unit = std::max( 1, prof.m_barsPerChord ) * ( g.uniform() < prof.m_slow ? 2 : 1 );
+    h.m_pass = shape.m_units * h.m_unit;
+    if ( breakProg == h.m_progression && g.uniform() < 0.25f )
+    {
+        breakProg = drawWeighted( prof.m_progressions.data(), Progressions, g.uniform() );
+        if ( breakProg == static_cast<int>( ProgressionE::LIFT ) ) breakProg = h.m_progression;
+    }
     h.m_bars.assign( static_cast<size_t>( plan.m_bars ), Chord{} );
     h.m_shift.assign( static_cast<size_t>( plan.m_bars ), 0 );
     // Acid's static harmony: i, then a fourth or a fifth away, every 16 bars (Dok. 4).
@@ -146,17 +200,37 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
             // The slower chords and the melancholic loop are the pads' alone (23.12.2026): where the theme plays it
             // stands on the drop's own loop, so the tune the breakdown sings is the one the drop brings back.
             const bool theme = breakdown && plan.at( start + b, LayerE::LEAD ) == LayerStateE::ON;
-            const int  per = std::max( 1, breakdown && !theme ? prof.m_barsPerChordBreak : prof.m_barsPerChord );
+            const int  per = breakdown && !theme ? std::max( h.m_unit, prof.m_barsPerChordBreak ) : h.m_unit;
             const int  prog = s.m_kind == SectionKindE::BREAKDOWN && !theme ? breakProg : h.m_progression;
             Chord      c;
             if ( acid )
                 c = chordOn( scale, AcidMoves[acidMoves][( ( start + b ) / 16 ) % 4] );
             else
-                c = chordOn( scale, degreeOf( prog, b / per ),
+                c = chordOn( scale, degreeOf( prog, breakdown && !theme ? b / per : shape.m_step[( b / per ) % 8] ),
                              breakdown && prog == static_cast<int>( ProgressionE::TENSION ) &&
                                  scale == static_cast<int>( ScaleE::HARMONIC_MINOR ) );
             h.m_bars[static_cast<size_t>( start + b )] = c;
         }
+    }
+    // The opening (25.12.2026). In 152 whole trance pieces the bass changes its root in one bar of ten in the first eighth
+    // and in four of ten from the third on: the pieces open on the tonic, and the loop comes with the theme. Ours played
+    // the loop from the first bar to the last, so nothing was left to open. Now the tonic holds up to the first break -- the
+    // chords with it, the loop's last chord at the end of every sixteen bars in half of them, or the bass alone, where
+    // no chord of the loop grinds on it.
+    if ( !acid && g.uniform() < prof.m_home )
+    {
+        bool clean = true;
+        for ( int k = 0; k < 4; ++k )
+            for ( int tone : chordOn( scale, degreeOf( h.m_progression, k ) ).m_tones )
+                clean = clean && tone % 12 != 1 && tone % 12 != 11;
+        h.m_openBar = openingEnd( plan );
+        h.m_pedal = clean && g.uniform() < 0.4f;
+        const bool  door = g.uniform() < 0.5f;
+        const Chord home = chordOn( scale, major ? ( degreeOf( h.m_progression, 0 ) == 5 ? 5 : 0 ) : 0 );
+        const Chord last = chordOn( scale, major ? 4 : 6 );
+        if ( h.m_pedal && major && home.m_degree == 5 ) h.m_pedal = false;
+        for ( int b = 0; b < h.m_openBar && !h.m_pedal; ++b )
+            h.m_bars[static_cast<size_t>( b )] = door && b % 16 >= 14 ? last : home;
     }
     // The turn (23.12.2026): the loop is learnt up to the main drop; from there on every second pass changes one chord, and
     // the theme's tones that lose theirs move with it. One loop from the first bar to the last was what made the long
@@ -171,11 +245,14 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
         for ( size_t si = 0; si < md; ++si ) earlier = earlier || plan.m_sections[si].m_kind == SectionKindE::DROP;
         const Section &main = plan.m_sections[md];
         const int      from = static_cast<int>( ( main.m_beat + ( earlier ? 0.0 : 0.5 * main.m_length ) ) / 4.0 );
-        const int      per = std::max( 1, prof.m_barsPerChord );
-        const Turn    &turn = Turns[h.m_progression];
-        const Chord    other = chordOn( scale, major ? turn.m_major : turn.m_minor );
-        auto           loop = [&]( int step ) { return chordOn( scale, degreeOf( h.m_progression, step ) ).m_degree; };
-        const bool     twice = other.m_degree == loop( turn.m_step + 1 ) || other.m_degree == loop( turn.m_step + 3 );
+        const int      per = h.m_unit;
+        // A shape that holds a chord back brings it as its turn: the pass with all four chords (25.12.2026).
+        const Turn &turn = Turns[h.m_progression];
+        const int   step = shape.m_absent >= 0 ? shape.m_absent : turn.m_step;
+        const Chord other = shape.m_absent >= 0 ? chordOn( scale, degreeOf( h.m_progression, shape.m_absent ) )
+                                                : chordOn( scale, major ? turn.m_major : turn.m_minor );
+        auto        loop = [&]( int at ) { return chordOn( scale, degreeOf( h.m_progression, at ) ).m_degree; };
+        const bool  twice = other.m_degree == loop( step + 1 ) || other.m_degree == loop( step + 3 );
         for ( size_t si = md; si < plan.m_sections.size() && !twice; ++si )
         {
             const Section &s = plan.m_sections[si];
@@ -183,7 +260,9 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
             const int start = static_cast<int>( s.m_beat / 4.0 ), n = static_cast<int>( s.m_length / 4.0 );
             for ( int b = 0; b < n; ++b )
             {
-                if ( start + b < from || ( b / per / 4 ) % 2 == 0 || ( b / per ) % 4 != turn.m_step ) continue;
+                const int unit = b / per;
+                if ( start + b < from || ( unit / shape.m_units ) % 2 == 0 ) continue;
+                if ( ( shape.m_units == 4 ? unit % 4 : shape.m_step[unit % 8] ) != step ) continue;
                 h.m_bars[static_cast<size_t>( start + b )] = other;
                 if ( h.m_turnBar < 0 ) h.m_turnBar = start + b;
             }

@@ -63,6 +63,43 @@ extern const int         ProgressionDegrees[Progressions][4];
 extern const char *const FormTemplateNames[FormTemplates];   ///< "Anthem", "Dream", "Acid", "Plateau", "Drift"
 extern const char *const ProgressionNames[Progressions];     ///< "i-VI-III-VII", ...
 
+/**
+ * @brief How a loop's four chords lie over its units, a unit being the profile's bars per chord (25.12.2026).
+ *
+ * The bass of 153 whole trance pieces moves unevenly: of the four-bar groups that move at all a quarter holds two chords
+ * for two bars each, as many hold one of three chords twice, one in ten changes in every bar. Ours changed in every bar
+ * (Uplifting: 89 %) or in every second one (Progressive, Deep: 95 %).
+ */
+enum class LoopShapeE : int
+{
+    EVEN = 0,   ///< a chord a unit
+    HELD,       ///< the first chord held, the second held back: it comes in every other pass (the turn)
+    MIDDLE,     ///< the second chord held in the third's place
+    LATE,       ///< the last chord a unit early
+    BROAD,      ///< two units each
+    PEDAL,      ///< three units and one, twice
+    SHORT,      ///< one unit and three, twice
+    COUNT
+};
+constexpr int            LoopShapes = static_cast<int>( LoopShapeE::COUNT );   ///< how many loop shapes there are
+extern const char *const LoopShapeNames[LoopShapes];                           ///< "even", "held", ...
+
+/**
+ * @brief How a build leads into its drop (25.12.2026): the devices Iler (2011) finds in 22 transcribed trance and house
+ *        tracks. Until then every build was the first of them.
+ */
+enum class ApproachE : int
+{
+    ROLL = 0,    ///< the kick back, the snare from quarters to thirty-seconds
+    KICK_ROLL,   ///< ... and the kick joins it over the last two bars
+    SWEEP,       ///< nothing that beats: one bass hit eight bars before the drop, then the risers alone
+    SPIN,        ///< the leading riff in ever shorter pieces over the last four bars, a short roll
+    TRICK,       ///< the false arrival: a short roll into one single kick, then the build begins only
+    COUNT
+};
+constexpr int            Approaches = static_cast<int>( ApproachE::COUNT );   ///< how many ways into a drop there are
+extern const char *const ApproachNames[Approaches];                           ///< "roll", "kick roll", ...
+
 /** @brief The bass figures of Dok. 3. */
 enum class BassPatternE : int
 {
@@ -99,6 +136,7 @@ struct StyleProfile
     float       m_breakdownLow = 0.15f;                  ///< the share of the track in breakdowns: low end (Dok. 6, 10)
     float       m_breakdownHigh = 0.3f;                  ///< ... and high end
     std::array<float, FormTemplates> m_forms{};          ///< weights of the body templates
+    std::array<float, Approaches>    m_approaches{};     ///< weights of the ways into a drop (ApproachE)
     int                              m_introBars = 32;   ///< the DJ's intro, bars (Dok. 6)
     int                              m_outroBars = 32;   ///< the DJ's outro, bars
     float                            m_introLong = 0.5f;   ///< chance the intro is twice as long
@@ -110,9 +148,12 @@ struct StyleProfile
     // Harmony (Dok. 4).
     float m_minor = 0.85f;   ///< chance of a minor key (Knees et al.: 84.8 %)
     std::array<float, static_cast<int>( ScaleE::COUNT )>
-                                    m_scales{};                ///< the minor modes' weights (Ionian: a major key)
-    std::array<float, Progressions> m_progressions{};          ///< weights of the core progressions
+                                    m_scales{};         ///< the minor modes' weights (Ionian: a major key)
+    std::array<float, Progressions> m_progressions{};   ///< weights of the core progressions
+    std::array<float, LoopShapes>   m_shapes{};         ///< weights of the loop's shapes (LoopShapeE)
+    float                           m_home = 0.0f;      ///< chance the opening stays on the tonic up to the first break
     int                             m_barsPerChord = 1;        ///< in the drop
+    float                           m_slow = 0.0f;             ///< chance the loop's chords last twice as long
     int                             m_barsPerChordBreak = 2;   ///< in the breakdown
     float                           m_keyChange = 0.0f;   ///< chance of a minor third up after the second breakdown
     // Groove (Dok. 3).

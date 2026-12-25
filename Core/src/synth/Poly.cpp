@@ -129,6 +129,7 @@ void Poly::prepare( double sampleRate )
     // instances share the one load; a missing file is not an error, the built-in tables are the
     // fallback and waveTable() hands one out in its place.
     for ( int i = 0; i < NumBuiltinWaveTables; ++i ) builtinWaveTable( i );
+    drawnWaveTable( 0 );   // (one builds them all)
     loadWaveTableLibrary();
     m_table = &waveTable( 0 );
     m_sawTable = &builtinWaveTable( ClassicTable );

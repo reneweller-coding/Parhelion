@@ -92,7 +92,10 @@ struct TrackInfo
     std::vector<int>                 m_drops;               ///< every drop's first bar
     int                              m_keyChangeBar = -1;   ///< the Cinematic key change (-1: none)
     std::string                      m_progression;         ///< "i-VI-III-VII"
+    std::string                      m_loopShape;           ///< how its chords lie over the bars: "even", "held", ...
+    int                              m_openBar = 0;         ///< from where the loop plays (0: from the first bar on)
     std::string                      m_bass;                ///< the bass figure
+    std::vector<ApproachE>           m_approaches;          ///< per section, how it leads into the drop behind it
     std::string                      m_camelot;             ///< "8A"
     bool                             m_beatless = false;    ///< no kick at all (Deep)
 };

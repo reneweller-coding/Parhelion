@@ -29,6 +29,7 @@ add_library(ParhelionCore STATIC
     src/synth/Sfx.cpp
     src/synth/SfxBankTables.cpp
     src/synth/WaveTable.cpp
+    src/synth/WaveTableDrawn.cpp
     src/synth/WaveTableFile.cpp
     src/compose/GestureEngine.cpp
     src/compose/Study.cpp

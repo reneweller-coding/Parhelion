@@ -304,7 +304,9 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
     int       lo = 5, hi = anthem || c.m_piano ? 17 : 15;   // (narrowed around A once it is chosen)
     // The phrase (24.12.2026): the same four bars said twice, the second time closed -- A A' A A'' -- or with an answer in
     // its third quarter, A A' B A''. And how it closes: on the tonic, on the fifth, or open, on the last chord.
-    const bool  answered = r.uniform() < 0.4f;
+    // (A new phrase in the third quarter: four tracks of ten until 25.12.2026, when a quarter of the four-bar phrases of 155
+    // transcribed pieces turned out new and a tenth of ours.)
+    const bool  answered = r.uniform() < 0.55f;
     const float close = r.uniform();
     const int   closing = close < 0.45f ? 0 : ( close < 0.7f ? 4 : -1 );
 
@@ -344,8 +346,29 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
                     prev = on;
                 }
             }
+            // The four halves of its two bars (25.12.2026): the transcribed melodies have four different ones in a piece,
+            // ours had the one cell four times over. In two riffs of three another one takes its last or its even halves:
+            // the cell with a note more, a note less or its last note early.
+            std::vector<int> other = cell;
+            const float      way = r.uniform();
+            const int        at = 1 + r.below( static_cast<int>( cell.size() ) - 1 );
+            if ( way < 0.4f )
+                other.erase( other.begin() + at );
+            else if ( way < 0.7f )
+            {
+                std::vector<int> free;
+                for ( int s = 1; s < 8; ++s )
+                    if ( std::find( cell.begin(), cell.end(), s ) == cell.end() ) free.push_back( s );
+                if ( !free.empty() ) other.push_back( free[static_cast<size_t>( at ) % free.size()] );
+                std::sort( other.begin(), other.end() );
+            }
+            else if ( other.back() - 1 > other[other.size() - 2] )
+                other.back() -= 1;
+            const float form = r.uniform();
+            const int   from = form < 0.34f ? 4 : 1;   // the cell alone; else in the fourth half, or in every other one
             for ( int q = 0; q < 4; ++q )
-                for ( int s : cell ) m.m_on.push_back( 8 * q + s );
+                for ( int s : q >= from && ( q == 3 || ( form > 0.72f && q == 1 ) ) ? other : cell )
+                    m.m_on.push_back( 8 * q + s );
         }
         m.m_len.clear();
         for ( size_t k = 0; k < m.m_on.size(); ++k )
@@ -522,18 +545,13 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
     {
         std::vector<int> fixed( m.m_steps.size(), -1 );
         std::vector<int> first( 8, -1 );
-        size_t           perCell = 0;
         for ( size_t k = 0; k < m.m_on.size(); ++k )
-            if ( m.m_on[k] < 8 )
-            {
-                first[static_cast<size_t>( m.m_on[k] )] = m.m_steps[k];
-                ++perCell;
-            }
+            if ( m.m_on[k] < 8 ) first[static_cast<size_t>( m.m_on[k] )] = m.m_steps[k];
         for ( size_t k = 0; k < m.m_on.size(); ++k )
         {
-            const int    q = m.m_on[k] / 8;
-            const size_t inCell = k % std::max<size_t>( 1, perCell );
-            if ( ( q == 1 || q == 3 ) && inCell + 2 >= perCell ) continue;
+            const int  q = m.m_on[k] / 8;
+            const bool ending = k + 2 >= m.m_on.size() || m.m_on[k + 2] / 8 != q;   // the last two notes of the half
+            if ( ( q == 1 || q == 3 ) && ending ) continue;
             const int st = first[static_cast<size_t>( m.m_on[k] % 8 )];
             if ( st >= 0 && fitsAt( m, k, bar, st ) ) fixed[k] = st;
         }
@@ -594,6 +612,42 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
     const bool sameRhythm = r.uniform() < 0.8f;
     Motif      b = barB >= 0 ? best( barB, 1, 8, sameRhythm ? &a : nullptr ) : a;
     if ( b.m_steps.empty() ) b = a;
+    // The last drop brings an answer nobody has heard yet, in two tracks of three (25.12.2026): in songs new material
+    // comes at a fifth of the way and once more near the end (Dai, Yu and Dannenberg 2022), and the transcribed trance
+    // pieces add a phrase in every fifth of their length; ours had said everything by the middle.
+    // (The first drop after the main one, not the last: a performer's second "now" adds a drop after it.)
+    int lastDrop = -1;
+    for ( size_t i = 0; i < plan.m_sections.size() && plan.m_mainDrop >= 0 && lastDrop < 0; ++i )
+        if ( plan.m_sections[i].m_kind == SectionKindE::DROP && static_cast<int>( i ) > plan.m_mainDrop )
+            lastDrop = static_cast<int>( i );
+    int barC = -1;
+    for ( int bar = 0; bar < plan.m_bars && lastDrop >= 0; bar += 2 )
+        if ( barC < 0 && plan.sectionAt( bar ) == lastDrop && plan.at( bar, LayerE::LEAD ) == LayerStateE::ON &&
+             phrasePos( bar ) == 2 )
+            barC = bar;
+    Rng rc;
+    rc.seed( mixSeed( motifSeed, 0x4C415354ull ) );   // "LAST"
+    if ( rc.uniform() >= 0.67f ) barC = -1;
+    Motif cNew = barC >= 0 ? best( barC, 2, 8, rc.uniform() < 0.5f ? &a : nullptr ) : a;
+    if ( cNew.m_steps.empty() ) barC = -1;
+
+    // The riff breathes (25.12.2026): in half of them the phrase closes on one held note, its last half bar. A line of
+    // sixteenths that never stops has no phrases; the transcribed ones end on a longer note.
+    Motif      ended = a;
+    const bool breath = riff && rc.uniform() < 0.5f;
+    if ( breath )
+    {
+        while ( ended.m_on.size() > 1 && ended.m_on.back() >= 24 )
+        {
+            ended.m_on.pop_back();
+            ended.m_len.pop_back();
+            ended.m_steps.pop_back();
+        }
+        ended.m_len.back() = 24 - ended.m_on.back();
+        ended.m_on.push_back( 24 );
+        ended.m_len.push_back( 6 );
+        ended.m_steps.push_back( a.m_steps[0] );
+    }
     // The main drop's octave up only where the motifs stay under A6 up there (decided once, for the whole drop).
     int top = 0;
     for ( int s : a.m_steps ) top = std::max( top, stepPitch( s, base, f.m_scale ) );
@@ -650,8 +704,9 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         const int pos = phrasePos( bar );
         // Filtered: the motif alone, every four bars (the tease, the fragment in a break or a build).
         if ( st == LayerStateE::FILTERED && pos % 2 == 1 ) continue;
-        const bool isB = answered && st == LayerStateE::ON && pos == 2;
-        Motif      m = isB ? b : a;
+        const bool isC = barC >= 0 && st == LayerStateE::ON && pos == 2 && plan.sectionAt( bar ) == lastDrop;
+        const bool isB = !isC && answered && st == LayerStateE::ON && pos == 2;
+        Motif      m = isC ? cNew : isB ? b : a;
         // The main drop's second half an octave up (Dok. 6: "Variation nach 16 Takten"); not the piano (PLAN 6.6). A
         // variant drawn there stays under C7.
         int       oct = 0;
@@ -665,14 +720,14 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         if ( st == LayerStateE::ON && pos == 3 )
         {
             // A'': A's head (its tones that fit here), the rest walking to the cadence.
-            std::vector<int> fixed = fitting( a, bar );
-            for ( size_t k = a.m_steps.size() / 2; k < fixed.size(); ++k ) fixed[k] = -1;
-            m = versionAt( a, 2, bar, fixed, 0, ceiling );
+            std::vector<int> fixed = fitting( ended, bar );
+            for ( size_t k = ended.m_steps.size() / 2; k < fixed.size(); ++k ) fixed[k] = -1;
+            m = versionAt( ended, 2, bar, fixed, 0, ceiling );
         }
         else
         {
             // A, A' and B: the tones that fit this bar's chords stay, the others are drawn again.
-            m = versionAt( m, isB ? 1 : 0, bar, fitting( m, bar ), isB ? 1 : 0, ceiling );
+            m = versionAt( m, isC ? 3 : isB ? 1 : 0, bar, fitting( m, bar ), isC || isB ? 1 : 0, ceiling );
         }
         auto pitchOf = [&]( size_t k )
         {
@@ -687,7 +742,8 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             // The piano's notes run into the next one, by a sixteenth, but not where that stands a semitone away (24.12.2026).
             const int    next = c.m_piano && k + 1 < m.m_steps.size() ? std::abs( pitchOf( k + 1 ) + oct - pitch ) : 0;
             const double tail = next == 1 || next == 11 || next == 13 ? 0.0 : 0.25;
-            const double len = c.m_piano ? 0.25 * m.m_len[k] + tail : anthem ? 0.25 * m.m_len[k] - 0.02 : 0.22;
+            const bool   held = breath && st == LayerStateE::ON && pos == 3 && m.m_on[k] == 24;
+            const double len = c.m_piano ? 0.25 * m.m_len[k] + tail : anthem || held ? 0.25 * m.m_len[k] - 0.02 : 0.22;
             // The piano plays mezzo-forte (its velocity is its hammer's speed, and it has the whole range of a piano).
             const float vs = c.m_piano ? 0.72f : 1.0f;
             c.note( 4.0 * bar + 0.25 * m.m_on[k], len, c.m_piano ? PartE::PIANO : PartE::LEAD, pitch,
@@ -747,6 +803,86 @@ double figureScore( const std::vector<int> &fig )
     return s;
 }
 
+/** @brief A bar's rhythm and how often it is drawn. */
+struct Rhythm
+{
+    uint16_t m_mask;     ///< the sixteenths, bit 0 the downbeat
+    float    m_weight;   ///< its weight
+};
+/**
+ * @brief The commonest bars of 2500 trance files by the voice's job (25.12.2026; how many files have them is the weight,
+ *        no notes are kept). The pluck had five rhythms, the stab three, the arp one.
+ */
+const Rhythm PluckRhythms[] = {
+    { 0x4949, 39 },   // x..x..x.x..x..x.
+    { 0x5249, 25 },   // x..x..x..x..x.x.
+    { 0x4D4D, 10 },   // x.xx..x.x.xx..x.  the rolling pluck
+    { 0x6D6D, 21 },   // x.xx.xx.x.xx.xx.
+    { 0x9249, 15 },   // x..x..x..x..x..x
+    { 0x4A4A, 12 },   // .x.x..x..x.x..x.
+    { 0xCCCC, 11 },   // ..xx..xx..xx..xx
+    { 0x9494, 10 },   // ..x.x..x..x.x..x
+    { 0xB4B4, 8 },    // ..x.xx.x..x.xx.x
+    { 0x4924, 8 },    // ..x..x..x..x..x.
+    { 0x5449, 8 },    // x..x..x...x.x.x.
+    { 0x5145, 8 },    // x.x...x.x...x.x.
+    { 0x5555, 14 },   // x.x.x.x.x.x.x.x.
+    { 0x5D5D, 6 },    // x.xxx.x.x.xxx.x.
+    { 0x56D6, 7 },    // .xx.x.xx.xx.x.x.
+    { 0x4929, 6 },    // x..x.x..x..x..x.
+};
+/** @brief The arp's: half of them the plain sixteenths, the rest with holes in them. */
+const Rhythm ArpRhythms[] = {
+    { 0xFFFF, 110 }, { 0x7777, 16 }, { 0xB6DB, 14 }, { 0xDBDB, 14 }, { 0x6D6D, 14 }, { 0xDDDD, 12 },
+    { 0xEEEE, 12 },  { 0xDADA, 8 },  { 0x6B6B, 8 },  { 0xEBAD, 7 },  { 0xB7B7, 7 },
+};
+/** @brief The stab's. */
+const Rhythm StabRhythms[] = {
+    { 0x4949, 26 }, { 0x1041, 17 }, { 0x5249, 10 }, { 0x4444, 12 }, { 0x4A4A, 10 }, { 0xB5AC, 6 },
+    { 0x5D5D, 6 },  { 0x1249, 7 },  { 0x4888, 8 },  { 0x0448, 8 },  { 0x4924, 7 },  { 0x8421, 4 },
+};
+/**
+ * @brief A rhythm by the weights.
+ * @tparam N         their count
+ * @param[in] table  the rhythms
+ * @param[in] r      the random stream
+ * @return its sixteenths
+ */
+template <int N>
+uint16_t drawRhythmOf( const Rhythm ( &table )[N], Rng &r )
+{
+    float w[N];
+    for ( int i = 0; i < N; ++i ) w[i] = table[i].m_weight;
+    return table[drawWeighted( w, N, r.uniform() )].m_mask;
+}
+/**
+ * @brief The onsets of @p mask.
+ * @param[in] mask  the sixteenths, bit 0 the downbeat
+ * @return them in order
+ */
+std::vector<int> onsetsOf( uint16_t mask )
+{
+    std::vector<int> on;
+    for ( int s = 0; s < 16; ++s )
+        if ( ( ( mask >> s ) & 1u ) != 0 ) on.push_back( s );
+    return on;
+}
+/**
+ * @brief @p mask with its last beats leaning another way: a sixteenth moved, added or left out after the third beat.
+ * @param[in] mask  the rhythm
+ * @param[in] r     the random stream
+ * @return the other bar
+ */
+uint16_t otherBar( uint16_t mask, Rng &r )
+{
+    static const uint16_t Tails[6] = { 0x5000, 0x4000, 0xA000, 0x9000, 0xD000, 0x2000 };
+    for ( int k = 0; k < 8; ++k )
+    {
+        const uint16_t o = static_cast<uint16_t>( ( mask & 0x0FFFu ) | Tails[r.below( 6 )] );
+        if ( o != mask ) return o;
+    }
+    return mask;
+}
 /**
  * @brief The pluck as the tune (23.12.2026): a one-bar figure, said, said again, and answered -- its head kept, its
  *        end home -- over the chord loop. Progressive and Deep have no lead; their pluck was a broken chord, the same
@@ -781,40 +917,63 @@ void writePluckTune( const MelodyContext &c, const std::vector<int> &rhythm, uin
             }
         return stepPitch( step, base, sc ) + h.m_shift[static_cast<size_t>( b )];
     };
-    std::vector<int> best;
-    double           bestScore = -1e18;
-    for ( int k = 0; k < 64; ++k )
+    auto drawFigure = [&]( int high )
     {
-        // From the third, the fifth or the tonic, by small steps, tones struck again and a leap.
-        static const int Starts[3] = { 9, 11, 7 };   // step 7 is the tonic
-        std::vector<int> fig = { Starts[r.below( 3 )] };
-        while ( static_cast<int>( fig.size() ) < n )
+        std::vector<int> best;
+        double           bestScore = -1e18;
+        for ( int k = 0; k < 64; ++k )
         {
-            const float u = r.uniform();
-            const int   sign = r.uniform() < 0.5f ? -1 : 1;
-            const int   d = u < 0.28f ? 0 : u < 0.62f ? 1 : u < 0.82f ? 2 : 3 + r.below( 2 );
-            fig.push_back( std::clamp( fig.back() + sign * d, 5, 14 ) );
+            // From the third, the fifth or the tonic, by small steps, tones struck again and a leap.
+            static const int Starts[3] = { 9, 11, 7 };   // step 7 is the tonic
+            std::vector<int> fig = { Starts[r.below( 3 )] + high };
+            while ( static_cast<int>( fig.size() ) < n )
+            {
+                const float u = r.uniform();
+                const int   sign = r.uniform() < 0.5f ? -1 : 1;
+                const int   d = u < 0.28f ? 0 : u < 0.62f ? 1 : u < 0.82f ? 2 : 3 + r.below( 2 );
+                fig.push_back( std::clamp( fig.back() + sign * d, 5, 14 + high ) );
+            }
+            const double s = figureScore( fig ) + 0.3 * r.uniform();
+            if ( s > bestScore )
+            {
+                bestScore = s;
+                best = fig;
+            }
         }
-        const double s = figureScore( fig ) + 0.3 * r.uniform();
-        if ( s > bestScore )
-        {
-            bestScore = s;
-            best = fig;
-        }
-    }
+        return best;
+    };
     // The answer: the figure's head, then down by steps to the tonic (or up to its octave, whichever is nearer).
-    std::vector<int> answer = best;
-    const int        home = best[static_cast<size_t>( n / 2 )] >= 11 ? 14 : 7;
-    for ( int k = n / 2; k < n; ++k )
+    auto answerOf = [n]( const std::vector<int> &best )
     {
-        const int from = best[static_cast<size_t>( n / 2 - 1 )];
-        answer[static_cast<size_t>( k )] =
-            from + static_cast<int>( std::lround( ( home - from ) * ( k - n / 2 + 1.0 ) / ( n - n / 2 ) ) );
-    }
+        std::vector<int> answer = best;
+        const int        home = best[static_cast<size_t>( n / 2 )] >= 11 ? 14 : 7;
+        for ( int k = n / 2; k < n; ++k )
+        {
+            const int from = best[static_cast<size_t>( n / 2 - 1 )];
+            answer[static_cast<size_t>( k )] =
+                from + static_cast<int>( std::lround( ( home - from ) * ( k - n / 2 + 1.0 ) / ( n - n / 2 ) ) );
+        }
+        return answer;
+    };
+    const std::vector<int> best = drawFigure( 0 ), answer = answerOf( best );
+    // A second figure over the same rhythm, a little higher (25.12.2026): from the first drop on it takes the third group of
+    // four bars in every sixteen, from its second form on also the second group, in half of the tracks.
+    const std::vector<int> second = drawFigure( 2 ), secondAnswer = answerOf( second );
+    int                    firstDrop = plan.m_bars;
+    for ( const Section &sec : plan.m_sections )
+        if ( sec.m_kind == SectionKindE::DROP )
+        {
+            firstDrop = static_cast<int>( sec.m_beat / 4.0 );
+            break;
+        }
+    const int  main = secondFormBar( plan );
+    const bool often = r.uniform() < 0.5f;
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         if ( plan.at( bar, LayerE::PLUCK ) == LayerStateE::OFF ) continue;
-        const std::vector<int> &fig = bar % 4 == 3 ? answer : best;
+        const int               group = bar / 4 % 4;
+        const bool              two = bar >= firstDrop && ( group == 2 || ( often && bar >= main && group == 1 ) );
+        const std::vector<int> &fig = bar % 4 == 3 ? ( two ? secondAnswer : answer ) : two ? second : best;
         for ( int k = 0; k < n; ++k )
         {
             const int on = rhythm[static_cast<size_t>( k )];
@@ -900,27 +1059,55 @@ void writeArp( const MelodyContext &c, uint64_t seed, bool slow )
     const Harmony &h = *c.m_harmony;
     Rng            r;
     r.seed( seed );
-    const int    mode = r.below( 3 );   // up, up and down, random order (Dok. 4)
+    // The order of the tones (Dok. 4: up, up and down, random) and the rhythm; in its second form (secondFormBar) another order in half
+    // of the tracks (25.12.2026: three orders in plain sixteenths were all there was).
+    struct Form
+    {
+        int      m_mode;   ///< the order
+        uint16_t m_mask;   ///< the rhythm
+    };
+    const Form   first = { r.below( 8 ), slow ? uint16_t{ 0x5555 } : drawRhythmOf( ArpRhythms, r ) };
+    const int    turn = r.below( 7 );
+    const Form   other = { r.uniform() < 0.5f ? ( first.m_mode + 1 + turn ) % 8 : first.m_mode,
+                           slow || r.uniform() < 0.7f ? first.m_mask : drawRhythmOf( ArpRhythms, r ) };
+    const int    main = secondFormBar( plan );
     const double step = slow ? 0.5 : 0.25;
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         if ( plan.at( bar, LayerE::ARP ) == LayerStateE::OFF ) continue;
+        const Form      &form = bar >= main ? other : first;
         const int        root = atOrAbove( h.pc( bar, 0 ), 64 );
         const int        third = atOrAbove( h.pc( bar, 1 ), root );
         const int        fifth = atOrAbove( h.pc( bar, 2 ), third );
+        const int        low = fifth - 12 >= 60 ? fifth - 12 : fifth;
         std::vector<int> seq = { root, third, fifth, root + 12 };
-        if ( mode == 1 ) seq = { root, third, fifth, root + 12, fifth, third };
-        if ( mode == 2 )
+        switch ( form.m_mode )
+        {
+        case 1: seq = { root, third, fifth, root + 12, fifth, third }; break;   // up and down
+        case 2:   // an order of its own a bar, four bars long
         {
             Rng br;
             br.seed( mixSeed( seed, static_cast<uint64_t>( bar % 4 ) ) );
             for ( size_t i = seq.size(); i > 1; --i )
                 std::swap( seq[i - 1], seq[static_cast<size_t>( br.below( static_cast<int>( i ) ) )] );
+            break;
+        }
+        case 3: seq = { root + 12, fifth, third, root }; break;                            // down
+        case 4: seq = { root, third, root, fifth, root, root + 12, root, fifth }; break;   // over the thumb
+        case 5: seq = { root, third, fifth }; break;                                       // three against four
+        case 6: seq = { root, root + 12, third, fifth, low, fifth }; break;                // wide, six long
+        case 7: seq = { fifth, root + 12, third, fifth, root, third, low, root }; break;   // falling pairs
+        default: break;
         }
         const int n = static_cast<int>( 4.0 / step );
+        int       k = 0;
         for ( int s = 0; s < n; ++s )
-            c.note( 4.0 * bar + step * s, step * 0.5, PartE::ARP, seq[static_cast<size_t>( s ) % seq.size()],
+        {
+            if ( !slow && ( ( form.m_mask >> s ) & 1u ) == 0 ) continue;
+            c.note( 4.0 * bar + step * s, step * 0.5, PartE::ARP, seq[static_cast<size_t>( slow ? s : k ) % seq.size()],
                     s % ( slow ? 2 : 4 ) == 0 ? 0.85f : 0.6f );
+            ++k;
+        }
     }
 }
 
@@ -930,15 +1117,15 @@ void writePluck( const MelodyContext &c, uint64_t seed )
     const Harmony &h = *c.m_harmony;
     Rng            r;
     r.seed( seed );
-    static const std::vector<std::vector<int>> Rhythms = {
-        { 0, 3, 6, 9, 12, 14 },           // 3-3-3-3-2-2
-        { 0, 2, 3, 6, 8, 10, 11, 14 },    // the rolling pluck
-        { 0, 3, 6, 8, 11, 14 },           // 3-3-2-3-3-2
-        { 2, 3, 6, 7, 10, 11, 14, 15 },   // the off-beat pairs
-        { 0, 3, 6, 10, 12, 14 },
-    };
-    const std::vector<int> &rh = Rhythms[static_cast<size_t>( r.below( static_cast<int>( Rhythms.size() ) ) )];
-    const int               surpriseAt = static_cast<int>( rh.size() ) - 1 - r.below( 2 );
+    const uint16_t         mask = drawRhythmOf( PluckRhythms, r );
+    const std::vector<int> rh = onsetsOf( mask );
+    const int              surpriseAt = static_cast<int>( rh.size() ) - 1 - r.below( 2 );
+    // The broken chord's order, one of six; in four tracks of ten every other bar has a rhythm of its own (as 40 % of the
+    // melodies do), and in its second form the order is another one in half of them (25.12.2026).
+    const std::vector<int> rhOther = r.uniform() < 0.4f ? onsetsOf( otherBar( mask, r ) ) : rh;
+    const int              order = r.below( 6 );
+    const int              orderMain = r.uniform() < 0.5f ? ( order + 1 + r.below( 5 ) ) % 6 : order;
+    const int              main = secondFormBar( plan );
     if ( c.m_pluckTune )
     {
         const size_t n0 = c.m_score->m_notes.size();
@@ -955,15 +1142,22 @@ void writePluck( const MelodyContext &c, uint64_t seed )
         const int root = atOrAbove( h.pc( bar, 0 ), 60 );
         const int fifth = atOrAbove( h.pc( bar, 2 ), root );
         const int third = atOrAbove( h.pc( bar, 1 ), root + 12 );
-        const int seq[6] = { root, fifth, third, fifth, root + 12, third };
-        for ( size_t k = 0; k < rh.size(); ++k )
+        const int close = atOrAbove( h.pc( bar, 1 ), root );
+        const int seqs[6][6] = {
+            { root, fifth, third, fifth, root + 12, third }, { third, root + 12, fifth, root + 12, third, fifth },
+            { root, close, fifth, root + 12, fifth, close }, { fifth, fifth, root + 12, fifth, third, third },
+            { root + 12, third, fifth, root, fifth, close }, { root, root + 12, fifth, root + 12, close, root + 12 }
+        };
+        const int              *seq = seqs[bar >= main ? orderMain : order];
+        const std::vector<int> &rhythm = bar % 2 == 1 ? rhOther : rh;
+        for ( size_t k = 0; k < rhythm.size(); ++k )
         {
             int p = seq[k % 6];
             // One surprise in four bars: the scale's neighbour above (Dok. 4: "ein bis zwei Ueberraschungsnoten").
             // Until 03.12.2026 it was a whole tone up whatever the scale: the root of the minor v went to its major
             // ninth (F#5 over E minor in A Aeolian), out of the key (harmony_check: pluck 3.5 % chromatic).
             if ( bar % 4 == 3 && static_cast<int>( k ) == surpriseAt ) p = scaleAbove( h, bar, p );
-            c.note( 4.0 * bar + 0.25 * rh[k], 0.22, PartE::PLUCK, p, k == 0 ? 0.9f : 0.72f );
+            c.note( 4.0 * bar + 0.25 * rhythm[k], 0.22, PartE::PLUCK, p, k == 0 ? 0.9f : 0.72f );
         }
     }
 }
@@ -974,14 +1168,15 @@ void writeStab( const MelodyContext &c, uint64_t seed )
     const Harmony &h = *c.m_harmony;
     Rng            r;
     r.seed( seed );
-    static const std::vector<std::vector<int>> Rhythms = { { 3, 6, 10 }, { 2, 6, 10, 14 }, { 3, 7, 11, 14 } };
-    const std::vector<int>                    &rh = Rhythms[static_cast<size_t>( r.below( 3 ) )];
+    const uint16_t         mask = drawRhythmOf( StabRhythms, r );
+    const std::vector<int> rh = onsetsOf( mask ), rhLast = r.uniform() < 0.5f ? onsetsOf( otherBar( mask, r ) ) : rh;
+    const int              turn = r.below( 3 );   // which tone of the chord lies lowest
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         if ( plan.at( bar, LayerE::STAB ) == LayerStateE::OFF ) continue;
-        const int lo = atOrAbove( h.pc( bar, 0 ), 60 );
-        const int t = atOrAbove( h.pc( bar, 1 ), lo ), f = atOrAbove( h.pc( bar, 2 ), t );
-        for ( int s : rh )
+        const int lo = atOrAbove( h.pc( bar, turn ), 60 );
+        const int t = atOrAbove( h.pc( bar, ( turn + 1 ) % 3 ), lo ), f = atOrAbove( h.pc( bar, ( turn + 2 ) % 3 ), t );
+        for ( int s : bar % 4 == 3 ? rhLast : rh )
             for ( int p : { lo, t, f } ) c.note( 4.0 * bar + 0.25 * s, 0.2, PartE::STAB, p, 0.8f );
     }
 }
@@ -1036,6 +1231,22 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
         for ( int k = 0; k < n; ++k ) seq[ons[static_cast<size_t>( k )]].m_idx = out[static_cast<size_t>( k )];
     };
     drawPitches( {} );
+    // The bar drawn anew: its onsets, accents and slides (see above), then its pitches.
+    auto drawBar = [&]()
+    {
+        ons.clear();
+        bool before = true;
+        for ( int s = 0; s < 16; ++s )
+        {
+            seq[s].m_on = s == 0 || r.uniform() < model.onset( s, before );
+            seq[s].m_accent = r.uniform() < 0.3f;
+            seq[s].m_slide = r.uniform() < 0.22 * model.slide( s ) / std::max( 1e-6, slideMean );
+            seq[s].m_idx = 7;
+            before = seq[s].m_on;
+            if ( before ) ons.push_back( s );
+        }
+        drawPitches( {} );
+    };
     // One riff for the track (23.12.2026). Until then two notes were drawn again every four bars and stayed so: after
     // 32 bars nothing of the line was left, and nobody could hum it. Now the riff stands; the third group of four bars
     // in every sixteen plays a variant of it -- two notes and an accent, drawn from the riff each time --, and from the
@@ -1044,6 +1255,9 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
     auto vary = [&]( const Riff &from )
     {
         std::copy( from.begin(), from.end(), seq );
+        ons.clear();
+        for ( int s = 0; s < 16; ++s )
+            if ( seq[s].m_on ) ons.push_back( s );
         if ( ons.size() > 2 )
         {
             std::vector<int> fixed;
@@ -1058,22 +1272,44 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
         std::copy( seq, seq + 16, to.begin() );
         return to;
     };
-    Riff riff;
-    std::copy( seq, seq + 16, riff.begin() );
-    const Riff second = vary( riff );
-    Riff       variant = vary( riff );
-    const int  mainBar =
-        plan.m_mainDrop >= 0
-            ? static_cast<int>( std::lround( plan.m_sections[static_cast<size_t>( plan.m_mainDrop )].m_beat / 4.0 ) )
-            : plan.m_bars;
+    // The forms (25.12.2026). With one riff and its two-note variants a phrase of the 303 was new in 2 of 100 cases, the
+    // runs of the transcribed trance pieces in 25, and an acid track lives on the change of its pattern as much as on its
+    // filter. In half of the tracks the riff is a pair of bars, the second an answer to the first. Two tracks of three have
+    // a second riff with a rhythm of its own: it takes the groove after the first break, the drop brings the first one
+    // back, and in the drops the two change every sixteen bars. In half of them the last beat of every eighth bar jumps
+    // up an octave.
+    Riff riffs[3], answers[3];
+    std::copy( seq, seq + 16, riffs[0].begin() );
+    riffs[1] = vary( riffs[0] );
+    drawBar();
+    std::copy( seq, seq + 16, riffs[2].begin() );
+    for ( int k = 0; k < 3; ++k ) answers[k] = vary( vary( riffs[k] ) );
+    const bool pair = r.uniform() < 0.5f, anew = r.uniform() < 0.67f, lift = r.uniform() < 0.5f;
+    Riff       variant = vary( riffs[0] );
+    // Which form each bar plays: nothing in it looks ahead, so a performer's "now" leaves what has been played.
+    std::vector<int> forms( static_cast<size_t>( plan.m_bars ), 0 );
+    bool             broken = false, dropped = false;
+    for ( const Section &sec : plan.m_sections )
+    {
+        const int start = static_cast<int>( sec.m_beat / 4.0 ), count = static_cast<int>( sec.m_length / 4.0 );
+        broken = broken || sec.m_kind == SectionKindE::BREAK || sec.m_kind == SectionKindE::BREAKDOWN;
+        dropped = dropped || sec.m_kind == SectionKindE::DROP;
+        for ( int b = 0; b < count && start + b < plan.m_bars; ++b )
+        {
+            int form = dropped ? 1 : 0;
+            if ( anew && sec.m_kind == SectionKindE::GROOVE && broken ) form = 2;
+            if ( anew && sec.m_kind == SectionKindE::DROP && ( b / 16 ) % 2 == 1 ) form = 2;
+            forms[static_cast<size_t>( start + b )] = form;
+        }
+    }
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
-        const Riff &home = bar >= mainBar ? second : riff;
-        if ( bar % 16 == 8 ) variant = vary( home );
+        const int form = forms[static_cast<size_t>( bar )];
+        if ( bar % 16 == 8 ) variant = vary( riffs[form] );
         if ( plan.at( bar, LayerE::ACID ) == LayerStateE::OFF ) continue;
-        const Riff &now = bar % 16 >= 8 && bar % 16 < 12 ? variant : home;
+        const Riff &now = pair && bar % 2 == 1 ? answers[form] : bar % 16 >= 8 && bar % 16 < 12 ? variant : riffs[form];
         // The line moves with the chord's root (Dok. 5: a fourth or a fifth every sixteen bars in Acid).
-        const int      root = atOrAbove( h.pc( bar, 0 ), 28 ) + 24;
+        const int      root = atOrAbove( h.bassPc( bar ), 28 ) + 24;
         const ScaleDef sc = scaleAt( f, h, bar );
         for ( int s = 0; s < 16; ++s )
         {
@@ -1089,6 +1325,7 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
             };
             int pitch = root + stepPitch( st.m_idx, 0, sc );
             if ( !inKey( pitch ) ) pitch += inKey( pitch - 1 ) ? -1 : 1;
+            if ( lift && bar % 8 == 7 && s >= 12 && st.m_idx <= 7 ) pitch += 12;
             c.note( 4.0 * bar + 0.25 * s, st.m_slide ? 0.3 : 0.18, PartE::ACID, pitch, st.m_accent ? 1.0f : 0.75f, 0,
                     st.m_accent, st.m_slide );
         }

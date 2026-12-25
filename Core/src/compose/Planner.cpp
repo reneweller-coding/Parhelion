@@ -361,20 +361,21 @@ void rhythm( std::array<LayerStateE, NumLayers> &a, const Cast &c, bool withLow 
  */
 struct Scatter
 {
-    int  m_arpFrom = 1;            ///< the groove's block where the arp enters (1 or 2)
-    int  m_stabFrom = 2;           ///< the groove's block where the stab enters (2 or 3)
-    int  m_percFrom = 0;           ///< the groove's block where the percussion enters (0 or 1)
-    int  m_dropArpLate = 0;        ///< a drop's arp a block later (0 or 1)
-    int  m_dropRideLate = 0;       ///< the first drop's ride a block later (0 or 1)
-    bool m_counterEarly = false;   ///< the main drop's counter from its first quarter, not its half
-    int  m_stabParity = 1;         ///< the main drop's stab on the odd blocks (1) or the even ones (0)
-    bool m_introSwap = false;      ///< the intro's percussion before its open hat
-    bool m_counterInPeak = true;   ///< the counter in the breakdown's peak
-    bool m_arpInPeak = true;       ///< the arp (filtered) in the breakdown's peak
-    int  m_outroPercCut = 2;       ///< the outro's percussion leaves this many blocks before its end (2 or 3)
-    bool m_miniBreak = false;      ///< a mini-break (a long groove or the first drop)
-    int  m_miniBreakBar = 15;      ///< its bar in the section (15 or 7)
-    int  m_vacuum = 0;   ///< a drop's vacuum before it: the last beat, two beats, the bar, the kick alone on 4
+    int       m_arpFrom = 1;            ///< the groove's block where the arp enters (1 or 2)
+    int       m_stabFrom = 2;           ///< the groove's block where the stab enters (2 or 3)
+    int       m_percFrom = 0;           ///< the groove's block where the percussion enters (0 or 1)
+    int       m_dropArpLate = 0;        ///< a drop's arp a block later (0 or 1)
+    int       m_dropRideLate = 0;       ///< the first drop's ride a block later (0 or 1)
+    bool      m_counterEarly = false;   ///< the main drop's counter from its first quarter, not its half
+    int       m_stabParity = 1;         ///< the main drop's stab on the odd blocks (1) or the even ones (0)
+    bool      m_introSwap = false;      ///< the intro's percussion before its open hat
+    bool      m_counterInPeak = true;   ///< the counter in the breakdown's peak
+    bool      m_arpInPeak = true;       ///< the arp (filtered) in the breakdown's peak
+    int       m_outroPercCut = 2;       ///< the outro's percussion leaves this many blocks before its end (2 or 3)
+    bool      m_miniBreak = false;      ///< a mini-break (a long groove or the first drop)
+    int       m_miniBreakBar = 15;      ///< its bar in the section (15 or 7)
+    int       m_vacuum = 0;   ///< a drop's vacuum before it: the last beat, two beats, the bar, the kick alone on 4
+    ApproachE m_approach = ApproachE::ROLL;   ///< how the section leads into the drop behind it (a stream of its own)
 };
 
 /**
@@ -548,13 +549,19 @@ std::array<LayerStateE, NumLayers> blockStates( RoleE role, int k, int n, const 
     }
     case RoleE::BUILD:
         // Dok. 6: the rebuild -- the kick back, the snare roll, the riser; the lead teased, the pad on.
-        if ( !c.m_beatless ) set( a, LayerE::KICK, ST::ON );
-        set( a, LayerE::CLOSED_HAT, ST::FILTERED );
+        // Without them (Iler 2011) the drop brings back more: the sweep has nothing that beats, and after a false arrival
+        // it is the missing hat that tells the trick.
+        if ( v.m_approach != ApproachE::SWEEP && v.m_approach != ApproachE::TRICK )
+        {
+            if ( !c.m_beatless ) set( a, LayerE::KICK, ST::ON );
+            set( a, LayerE::CLOSED_HAT, ST::FILTERED );
+        }
         set( a, LayerE::PAD, ST::ON );
         if ( c.m_lead ) set( a, LayerE::LEAD, ST::FILTERED );
         if ( c.m_pluck ) set( a, LayerE::PLUCK, ST::ON );
         if ( c.m_acidBass ) set( a, LayerE::ACID, ST::FILTERED );
-        set( a, LayerE::PERC, ST::ON );   // the snare roll lives in the percussion row
+        if ( v.m_approach != ApproachE::SWEEP )
+            set( a, LayerE::PERC, ST::ON );   // the snare roll lives in the percussion row
         set( a, LayerE::FX, ST::ON );
         break;
     case RoleE::OUTRO:
@@ -644,14 +651,29 @@ Plan buildPlan( const StyleProfile &prof, FormTemplateE form, const std::vector<
         Rng sr;
         sr.seed( mixSeed( matrixSeed, stream( "section" + std::to_string( i + 1 ) ) ) );
         scatter.push_back( drawScatter( sr ) );
+        // The way into the drop behind the section: a false arrival only where a breakdown went before it.
+        const SectionKindE here = kindOf( roles[i] );
+        if ( i + 1 < specs.size() && kindOf( roles[i + 1] ) == SectionKindE::DROP &&
+             ( here == SectionKindE::BUILD || here == SectionKindE::BREAK ) )
+        {
+            Rng ways;
+            ways.seed( mixSeed( matrixSeed, 0x57415953ull + i ) );   // "WAYS"
+            const int  way = drawWeighted( prof.m_approaches.data(), Approaches, ways.uniform() );
+            const bool first = here == SectionKindE::BREAK && way == static_cast<int>( ApproachE::TRICK );
+            scatter.back().m_approach = first ? ApproachE::ROLL : static_cast<ApproachE>( way );
+        }
+        p.m_approaches.push_back( scatter.back().m_approach );
         // The vacuum before a drop (Phosphene's four).
         if ( kindOf( roles[i] ) == SectionKindE::DROP )
         {
             static const double From[4] = { 3.0, 2.0, 0.0, 3.0 };
-            Vacuum              v;
+            // (A roll of the kick needs its last bar: there the silence is never longer than two beats.)
+            const bool kicks = i > 0 && scatter[i - 1].m_approach == ApproachE::KICK_ROLL;
+            const int  silence = kicks && scatter.back().m_vacuum == 2 ? 1 : scatter.back().m_vacuum;
+            Vacuum     v;
             v.m_bar = static_cast<int>( p.m_sections[i].m_beat / 4.0 ) - 1;
-            v.m_from = From[scatter.back().m_vacuum];
-            v.m_kickOn4 = scatter.back().m_vacuum == 3;
+            v.m_from = From[silence];
+            v.m_kickOn4 = silence == 3;
             p.m_vacuums.push_back( v );
         }
     }
@@ -697,7 +719,6 @@ Plan buildPlan( const StyleProfile &prof, FormTemplateE form, const std::vector<
              scatter[i].m_miniBreak )
             p.m_miniBreaks.push_back( start + scatter[i].m_miniBreakBar );
     }
-    (void)prof;
     return p;
 }
 
@@ -725,6 +746,25 @@ float Plan::energyAt( int bar ) const
     const Section &s = m_sections[static_cast<size_t>( i )];
     const float    t = static_cast<float>( ( bar * 4.0 - s.m_beat ) / std::max( 4.0, s.m_length ) );
     return s.m_energyFrom + ( s.m_energyTo - s.m_energyFrom ) * t;
+}
+
+int secondFormBar( const Plan &plan )
+{
+    int  stretches = 0, bar = plan.m_bars;
+    bool rested = true;   // a break since the last beat
+    for ( const Section &s : plan.m_sections )
+    {
+        const bool beat = s.m_kind == SectionKindE::GROOVE || s.m_kind == SectionKindE::DROP;
+        const int  at = static_cast<int>( s.m_beat / 4.0 );
+        if ( beat && rested )
+        {
+            ++stretches;
+            if ( stretches == 2 ) bar = std::min( bar, at + 64 );
+            if ( stretches == 3 ) bar = std::min( bar, at );
+        }
+        rested = beat ? false : rested || s.m_kind == SectionKindE::BREAK || s.m_kind == SectionKindE::BREAKDOWN;
+    }
+    return bar;
 }
 
 float breakdownShare( const Plan &plan )

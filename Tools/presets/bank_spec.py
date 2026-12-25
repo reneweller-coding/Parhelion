@@ -1,10 +1,11 @@
-"""Parhelion's factory banks (Phase 5b, PLAN 12): 16 groups x 64 presets for each of eighteen sound modules.
+"""Parhelion's factory banks (Phase 5b, PLAN 12): the first 16 groups x 64 presets of each of eighteen sound modules
+(the groups behind them: bank_more.py).
 
 The user (29.09.2026): "Bitte achte auch wieder auf die Presets (wie bei den anderen Synth, möglichst 1024 pro Modul)
 sowie genügend Modulationsmöglichkeiten in hinreichender Komplexität"; "Die Presets sollen beim Abspielen natürlich auch
 entsprechend angezeigt werden." The scheme is the siblings' (Ephemeris, Totality, Phosphene):
 
-- a bank has sixteen groups (its submenus), each an eight by eight grid;
+- a bank has sixteen groups here (its submenus) and more behind them, each an eight by eight grid;
 - the rows are the bank's eight adjectives from dark to bright, the columns the group's eight nouns, so every name is
   two words, unique within its bank, and says where on the grid the sound lies;
 - a group gives each knob it cares about a range and an axis: 'A' the row's (mostly the brightness), 'B' the column's

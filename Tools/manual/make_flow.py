@@ -117,7 +117,7 @@ box(36, 374, 628, 52, "Orchestra: bowed modal strings, a choir from the glottal 
     "bore, timpani from a membrane's modes", SOURCE)
 box(36, 436, 628, 36, "Effects (risers, impacts, sweeps) and a granular cloud", SOURCE)
 box(36, 482, 628, 36, "Every melodic voice: a mod envelope, four LFOs, an eight-slot matrix", ENVELOPE)
-box(36, 528, 628, 40, "The sounds: eighteen banks of 1024 presets, chosen for every track by its style", MOTION)
+box(36, 528, 628, 40, "The sounds: eighteen banks with 31 360 presets, chosen for every track by its style", MOTION)
 
 # More of a set.
 group(20, 600, 660, 202, "A SET", MOTION)

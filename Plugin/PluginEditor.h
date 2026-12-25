@@ -30,7 +30,7 @@
 #include <vector>
 
 /**
- * @brief A synth's factory presets (parh/Presets.h): a menu of the 1024 in their sixteen groups, a step back and forth, and
+ * @brief A synth's factory presets (parh/Presets.h): a menu of them in their groups, a step back and forth, and
  *        the preset the composer chose for the track that plays -- the menu follows it while you have not chosen another.
  */
 class PresetBar final : public juce::Component, private juce::Timer
@@ -59,7 +59,7 @@ private:
      * @param[in] index  the preset's index
      */
     void choose( int index );
-    void rebuildMenu();   ///< the sixteen groups, the user's presets, "Save as user preset..."
+    void rebuildMenu();   ///< the factory's groups, the user's presets, "Save as user preset..."
     void askName();       ///< the name of a user preset, then saves it
 public:
     /**
