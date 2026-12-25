@@ -1,4 +1,6 @@
 {
+ "Core/include/@/ScoreNotes.h": "9e1e596a4d717cc947d102d7008c6920afd9db2c6146fe42bf6a25b32b4bebc0",
+ "Core/include/@/NoteSheet.h": "f52eab26eb2ceb2f492e93d8bfeceae0bab64c78c4b60fd266d3618c580d5482",
  "Core/include/@/Adaa.h": "a7a8258edd1e9c56fe830a0a7e7450c7e86885e7a0785334e323af9756e4ce0a",
  "Core/include/@/fx/Balance.h": "fdfe64640bcc7064015c4dbbee07de2bf6a85eb3e82d39e3153b6c5c6c7dac14",
  "Core/src/fx/Balance.cpp": "1e9a6b26bc108acedd2e6f141c737bbc4726b15513c83161401fd505b785fd9e",
@@ -68,9 +70,9 @@
  "Plugin/UpdateCheck.cpp": "780134ba15d5d1a99a5667ed1d922e905c02403d63bdb08b000d179214a6a952",
  "Tools/renderapp/Mp3Writer.h": "c18c801f1841951cb7fae1884296b064e5ef7068f4ab3415d3a3a8bbe5f81ca0",
  "Tools/renderapp/Mp3Writer.cpp": "4870ff14a10db655c3c559a4f3152eb4d558da42e8a612144545d760ccadeaf2",
- "Tools/renderapp/RenderKit.h": "f9a4ff9320262f0111ae02f674ed6416be45722a96eb7936839c701604db267b",
- "Tools/renderapp/RenderKit.cpp": "819e60ec9cbe97a41472351992520e8e0e25d8aa5b2e5b80f7b3a4af23de6dc9",
+ "Tools/renderapp/RenderKit.h": "b6354f785d8d7dfef1713f7b6171d2a83c806790918a9cbadfbefd94bc420bb6",
+ "Tools/renderapp/RenderKit.cpp": "17c7781d650390f1eb8bb9846241c30e63f9698d314dbc91197f163fed1ef72b",
  "Tools/renderapp/RenderWindow.h": "b05ff16de6558574be2e74adf2aefe9b61c90a08b2d9c253724156769f9ed510",
  "Tools/renderapp/RenderWindow.cpp": "effdde47172db4f1331ec485583ee7c4f1868d5e147791a3785c328bcfb55d91",
- "Tools/family/sync_shared.py": "711d6cdcb28cd75c4b3ce55ebdf692fed315d509e0128f38a3238fd91940e702"
+ "Tools/family/sync_shared.py": "2f6c4ea823bfd96813a3dcb0b79e7dc4e8f3dc40b745e2407d3a728c4071f7bb"
 }
