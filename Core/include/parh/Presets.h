@@ -20,7 +20,7 @@
  * **What they leave alone.** A preset is the sound, not the mix: the level, the pan, the sends, the ducking, the trance
  * gate, the knobs the composer plays (the piano's pedal) and a lane's role and pattern stay where the mix and the
  * composer put them (presetLeaves). Each preset carries a measured trim (PresetTrims.inl: its loudness against the
- * module's default sound), the composer's offset on the level, so a change of sound does not jump in level.
+ * module's default sound), which the deck adds to the level (Deck::played): no jump in level, the knob stays.
  *
  * **The composer's choice** (unit `sounds`, compose.pick_sounds): a group by its weights in the five styles against the
  * track's profile, cubed (a style's own groups carry it), then a row around the styles' brightness and any column; a
@@ -51,8 +51,8 @@ struct SoundPreset
                                1.0f };   ///< its group's fit to Uplifting, Progressive, Dream House, Acid, Deep
     uint32_t    m_roles = 0;             ///< a kit lane's roles it is made for (bit PercRole), 0: any
     std::vector<std::pair<int, float>>
-          m_values;          ///< every knob it sets (all but presetLeaves), by index in the module
-    float m_trimDb = 0.0f;   ///< its loudness against the default sound, the composer's offset on the level
+          m_values;          ///< the knobs it sets, by index in the module (presetKnobs fills in the others)
+    float m_trimDb = 0.0f;   ///< its loudness against the default sound, which the deck adds to the level
 };
 
 /**
@@ -75,6 +75,19 @@ const std::vector<SoundPreset> &factoryPresets( ModuleE module, int instance = 0
  * @return true when presets leave it alone
  */
 bool presetLeaves( ModuleE module, int k );
+/**
+ * @brief The level knob of a module with presets: what a preset's loudness trim (SoundPreset::m_trimDb) corrects.
+ * @param[in] module  the module
+ * @return the knob's index in the module, -1 for a module without presets
+ */
+int presetLevel( ModuleE module );
+/**
+ * @brief Heals knobs a version up to 1.3.0 has saved (25.12.2026): it wrote each track's loudness trims onto the level
+ *        knobs, one on top of the other. A voice with the composer's sound on its knobs -- any knob of a preset off its
+ *        default -- gets its level's default back; one of which the file names only the level keeps it.
+ * @param[in,out] params  the knobs as they were saved
+ */
+void dropSavedTrims( ParamStore &params );
 /**
  * @brief The values a preset gives every knob it does not leave: its own, the defaults for the rest -- the whole sound,
  *        so a preset sounds the same whatever was loaded before.

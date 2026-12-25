@@ -239,6 +239,11 @@ public:
      */
     void setShown( const float *shown ) { m_shown = shown; }
     /**
+     * @brief Where the engine keeps the trims of the presets a hand has chosen (Engine::setPresetTrim), read by played().
+     * @param[in] trims  per parameter the trim in dB that stands in for the track's, NaN for none
+     */
+    void setHandTrims( const std::atomic<float> *trims ) { m_handTrims = trims; }
+    /**
      * @brief The beat of the knob settings this deck plays from (Score::knobs), -1 before any.
      * @return the beat of the knob settings it plays from, -1 before any
      */
@@ -284,11 +289,18 @@ public:
      */
     void setMeterSink( MeterSink *sink ) { m_meter = sink; }
     /**
-     * @brief The value of parameter @p id as this deck plays it: the knob plus its score's automation.
+     * @brief The value of parameter @p id as this deck plays it: the knob plus its score's automation, on a level knob the
+     *        loudness trim of the preset the voice plays as well (SoundPreset::m_trimDb).
      * @param[in] id  the parameter
-     * @return its value as played: the knob plus the score's automation
+     * @return its value as played
      */
     float played( int id ) const;
+    /**
+     * @brief The knob plus its score's automation, without the preset's trim: what the pages show beside the knob.
+     * @param[in] id  the parameter
+     * @return the value the composer has moved the knob to
+     */
+    float moved( int id ) const;
     /**
      * @brief Reads a module instance as played.
      * @param[in]  m         the module
@@ -401,6 +413,19 @@ private:
     double             m_knobGroup = -1.0;   ///< the beat of the knob settings it plays from, -1 before any
     bool               m_newGroup = false;   ///< a new group of knob settings was taken since takeNewGroup()
     const float       *m_shown = nullptr;    ///< what the engine wrote on the knobs (setShown; NaN never), or null
+    /** @brief A preset's loudness trim, from where the track that chose it begins. */
+    struct PresetTrim
+    {
+        double m_beat = 0.0;    ///< the track's start
+        int    m_level = -1;    ///< the level knob of the voice that plays the preset
+        float  m_trim = 0.0f;   ///< SoundPreset::m_trimDb
+    };
+    /// The presets' loudness (25.12.2026): a trim belongs to the sound, so the deck adds it to the voice's level and the
+    /// knob stays where the mix has it. On the knob it was read back by the next composition and added up, track by track.
+    std::vector<PresetTrim>   m_presetTrims;           ///< the score's (Score::m_sounds), in beat order
+    size_t                    m_presetCursor = 0;      ///< index of the next one not yet taken
+    std::vector<float>        m_trims;                 ///< per parameter the trim that holds, dB; 0 but on level knobs
+    const std::atomic<float> *m_handTrims = nullptr;   ///< the trims of presets a hand chose (setHandTrims), or null
     /**
      * @brief Takes the knob settings due up to @p beat (a group's replaces the last group's); whether it took any.
      * @param[in] beat  the position in beats

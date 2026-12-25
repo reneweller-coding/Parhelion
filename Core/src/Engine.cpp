@@ -61,10 +61,14 @@ void Engine::prepare( double sampleRate, int maxBlock )
     m_sampleRate = sampleRate;
     m_maxBlock = std::max( 1, maxBlock );
     m_shown.assign( static_cast<size_t>( m_params.count() ), std::numeric_limits<float>::quiet_NaN() );
+    if ( m_handTrims.empty() ) m_handTrims = std::vector<std::atomic<float>>( static_cast<size_t>( m_params.count() ) );
+    for ( std::atomic<float> &t : m_handTrims )
+        t.store( std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed );
     for ( int d = 0; d < Decks; ++d )
     {
         m_decks[d].prepare( &m_params, sampleRate, d );
         m_decks[d].setShown( m_shown.data() );
+        m_decks[d].setHandTrims( m_handTrims.data() );
     }
     const float fs = static_cast<float>( sampleRate );
     for ( Channel &c : m_ch )
@@ -229,6 +233,9 @@ void Engine::showKnobs( int d )
         m_params.set( id, b );
         m_shown[static_cast<size_t>( id )] = m_params.get( id );
     }
+    // (The presets are the track's own again, and their loudness with them.)
+    for ( std::atomic<float> &t : m_handTrims )
+        t.store( std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed );
     m_lead = d;
     m_leadGroup = m_decks[d].knobGroup();
     m_soundsVersion.fetch_add( 1, std::memory_order_relaxed );

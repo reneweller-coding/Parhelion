@@ -187,6 +187,7 @@ std::vector<SoundPreset> build( const Bank &b, int index )
     uint64_t                 salt = 0x50415248'42414E4Bull;   // "PARHBANK"
     for ( const char *c = b.m_label; *c != 0; ++c ) salt = mixSeed( salt, static_cast<uint64_t>( *c ) );
     out.reserve( b.m_groups.size() * 64 );
+    std::vector<bool> named( static_cast<size_t>( count ) );   // the knobs the preset's group sets
     for ( size_t g = 0; g < b.m_groups.size(); ++g )
     {
         const Group &grp = b.m_groups[g];
@@ -194,9 +195,15 @@ std::vector<SoundPreset> build( const Bank &b, int index )
             for ( int col = 0; col < 8; ++col )
             {
                 for ( int k = 0; k < count; ++k ) p->set( base + k, p->defaultValue( base + k ) );
+                std::fill( named.begin(), named.end(), false );
                 Rng rng;
                 rng.seed( mixSeed( salt, static_cast<uint64_t>( g * 64 + row * 8 + col ) ) );
-                for ( const Knob &k : grp.m_knobs ) setKnob( *p, prefix, k.m_key, k, row, col, rng );
+                auto put = [&]( const std::string &key, const Knob &k )
+                {
+                    if ( setKnob( *p, prefix, key, k, row, col, rng ) )
+                        named[static_cast<size_t>( p->find( prefix + key ) - base )] = true;
+                };
+                for ( const Knob &k : grp.m_knobs ) put( k.m_key, k );
                 int lfoNext = 1, slotNext = 1;
                 for ( const Mod &m : grp.m_mods )
                 {
@@ -214,11 +221,11 @@ std::vector<SoundPreset> build( const Bank &b, int index )
                         {
                             const Knob c{ k.m_key, static_cast<float>( lfoNext ), static_cast<float>( lfoNext ), 'C',
                                           nullptr };
-                            setKnob( *p, prefix, key, c, row, col, rng );
+                            put( key, c );
                         }
                         else
                         {
-                            setKnob( *p, prefix, key, k, row, col, rng );
+                            put( key, k );
                         }
                     }
                     if ( usesLfo ) ++lfoNext;
@@ -232,8 +239,13 @@ std::vector<SoundPreset> build( const Bank &b, int index )
                 sp.m_roles = grp.m_roles;
                 if ( index >= 0 && out.size() < static_cast<size_t>( PresetsPerBank ) )
                     sp.m_trimDb = 0.1f * static_cast<float>( PresetTrimTenths[index][out.size()] );
+                // A percussion preset lists only what its group names: the rest is the lane's own (presetKnobs). Until
+                // 25.12.2026 it carried the first lane's defaults -- the closed hat's low cut at 3 kHz and its noise --
+                // onto the toms, the congas, the snares and the rides.
                 for ( int k = 0; k < count; ++k )
-                    if ( !presetLeaves( b.m_module, k ) ) sp.m_values.emplace_back( k, p->get( base + k ) );
+                    if ( !presetLeaves( b.m_module, k ) &&
+                         ( named[static_cast<size_t>( k )] || b.m_module != ModuleE::PERC ) )
+                        sp.m_values.emplace_back( k, p->get( base + k ) );
                 out.push_back( std::move( sp ) );
             }
     }
@@ -328,6 +340,41 @@ bool presetLeaves( ModuleE module, int k )
     case ModuleE::CLOUD:
         return k == cloud::LEVEL || k == cloud::PAD_SEND || k == cloud::KEYS_SEND || k == cloud::PLATE_SEND;
     default: return true;
+    }
+}
+
+int presetLevel( ModuleE module )
+{
+    switch ( module )
+    {
+    case ModuleE::KICK: return kick::LEVEL;
+    case ModuleE::SUB: return sub::LEVEL;
+    case ModuleE::PERC: return perc::LEVEL;
+    case ModuleE::BASS:
+    case ModuleE::ACID: return synth::LEVEL;
+    case ModuleE::POLY: return poly::LEVEL;
+    case ModuleE::PIANO: return piano::LEVEL;
+    case ModuleE::STRINGS: return strings::LEVEL;
+    case ModuleE::CHOIR: return choir::LEVEL;
+    case ModuleE::BRASS: return brass::LEVEL;
+    case ModuleE::TIMPANI: return timpani::LEVEL;
+    case ModuleE::SFX: return sfx::LEVEL;
+    case ModuleE::CLOUD: return cloud::LEVEL;
+    default: return -1;
+    }
+}
+
+void dropSavedTrims( ParamStore &params )
+{
+    for ( int id = 0; id < params.count(); )
+    {
+        const ModuleE m = params.moduleOf( id );
+        const int     n = ParamStore::moduleCount( m ), level = presetLevel( m );
+        bool          sound = false;
+        for ( int k = 0; k < n && level >= 0 && !sound; ++k )
+            sound = !presetLeaves( m, k ) && params.get( id + k ) != params.defaultValue( id + k );
+        if ( sound ) params.set( id + level, params.defaultValue( id + level ) );
+        id += n;   // the next instance, or the next module's first
     }
 }
 

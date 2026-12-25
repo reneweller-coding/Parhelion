@@ -497,10 +497,9 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     auto polyId = [&]( PolyInstanceE i, int param ) { return p.id( ModuleE::POLY, static_cast<int>( i ), param ); };
 
     // The sounds (Phase 5b, Presets.h; unit `sounds`): a factory preset for every synth, by the profile's styles -- a
-    // lane of the kit by its role --, as a program change at the track's start (the SoundPick, the preset's knobs, its
-    // level corrected by its trim); the style's own settings below come after and win where they meet.
+    // lane of the kit by its role --, as a program change at the track's start (the SoundPick, the preset's knobs; its
+    // loudness trim the deck adds, Deck::played); the style's own settings below come after and win where they meet.
     const bool pickSounds = p.getBool( p.id( ModuleE::COMPOSE, 0, compose::PICK_SOUNDS ) );
-    float      trimCloud = 0.0f;
     {
         Rng ps;
         ps.seed( mixSeed( stream( "sounds" ), 0x50524553ull ) );   // "PRES"
@@ -508,21 +507,19 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         {
             ModuleE m_m;
             int     m_instance;
-            int     m_level;
         };
-        std::vector<Pick> picks = { { ModuleE::KICK, 0, kick::LEVEL },
-                                    { ModuleE::SUB, 0, sub::LEVEL },
-                                    { ModuleE::BASS, 0, synth::LEVEL },
-                                    { ModuleE::ACID, 0, synth::LEVEL } };
-        for ( int i = 0; i < PolyInstances; ++i ) picks.push_back( { ModuleE::POLY, i, poly::LEVEL } );
-        picks.push_back( { ModuleE::PIANO, 0, piano::LEVEL } );
-        picks.push_back( { ModuleE::STRINGS, 0, strings::LEVEL } );
-        picks.push_back( { ModuleE::CHOIR, 0, choir::LEVEL } );
-        picks.push_back( { ModuleE::BRASS, 0, brass::LEVEL } );
-        picks.push_back( { ModuleE::TIMPANI, 0, timpani::LEVEL } );
-        picks.push_back( { ModuleE::SFX, 0, sfx::LEVEL } );
-        picks.push_back( { ModuleE::CLOUD, 0, cloud::LEVEL } );
-        for ( int l = 0; l < PercLanes; ++l ) picks.push_back( { ModuleE::PERC, l, perc::LEVEL } );
+        std::vector<Pick> picks = {
+            { ModuleE::KICK, 0 }, { ModuleE::SUB, 0 }, { ModuleE::BASS, 0 }, { ModuleE::ACID, 0 }
+        };
+        for ( int i = 0; i < PolyInstances; ++i ) picks.push_back( { ModuleE::POLY, i } );
+        picks.push_back( { ModuleE::PIANO, 0 } );
+        picks.push_back( { ModuleE::STRINGS, 0 } );
+        picks.push_back( { ModuleE::CHOIR, 0 } );
+        picks.push_back( { ModuleE::BRASS, 0 } );
+        picks.push_back( { ModuleE::TIMPANI, 0 } );
+        picks.push_back( { ModuleE::SFX, 0 } );
+        picks.push_back( { ModuleE::CLOUD, 0 } );
+        for ( int l = 0; l < PercLanes; ++l ) picks.push_back( { ModuleE::PERC, l } );
         for ( const Pick &k : picks )
         {
             const int role = k.m_m == ModuleE::PERC ? p.getInt( p.id( ModuleE::PERC, k.m_instance, perc::ROLE ) ) : -1;
@@ -535,16 +532,6 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             const int base = p.base( k.m_m, k.m_instance );
             for ( const auto &[knobIndex, value] : presetKnobs( k.m_m, k.m_instance, sp ) )
                 sc.m_knobs.push_back( KnobSet{ 0.0, base + knobIndex, value, 0 } );
-            if ( k.m_m == ModuleE::CLOUD )
-            {
-                trimCloud = sp.m_trimDb;
-                continue;
-            }   // (its level is the style's, below)
-            const int level = base + k.m_level;
-            sc.m_knobs.push_back( KnobSet{
-                0.0, level,
-                std::clamp( p.get( level ) + sp.m_trimDb, p.desc( level ).m_minValue, p.desc( level ).m_maxValue ),
-                0 } );
         }
     }
 
@@ -801,7 +788,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             lastPan = q;
         }
         knob( p.id( ModuleE::CLOUD, 0, cloud::LEVEL ),
-              -15.0f + trimCloud );   // (at -8 dB the correlation fell to 0.4, Tools/calibrate.py)
+              -15.0f );   // (at -8 dB the correlation fell to 0.4, Tools/calibrate.py)
         const float size = 220.0f + 200.0f * dr2.uniform(), density = 8.0f + 10.0f * dr2.uniform();
         if ( !pickSounds )
         {
@@ -812,7 +799,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     else if ( mc.m_piano )
     {
         knob( p.id( ModuleE::CLOUD, 0, cloud::LEVEL ),
-              -16.0f + trimCloud );   // a breath of it under the piano (Dream House)
+              -16.0f );   // a breath of it under the piano (Dream House)
     }
 
     // The loudness mark: the main drop.

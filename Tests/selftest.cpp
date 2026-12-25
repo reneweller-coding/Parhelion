@@ -9,6 +9,7 @@
  *       at 4d3c0d2 (29.09.2026); the rest is Parhelion's.
  * @author Rene Weller
  */
+#include "parh/synth/Filters.h"
 #include "parh/Clock.h"
 #include "parh/Engine.h"
 #include "parh/Handover.h"
@@ -36,6 +37,9 @@
 #include "parh/synth/Synth.h"
 #include "parh/synth/Modulation.h"
 #include "parh/Presets.h"
+#include <map>
+#include <fstream>
+#include <filesystem>
 #include <atomic>
 #include <thread>
 #include "parh/synth/Sfx.h"
@@ -3029,8 +3033,194 @@ void testKeySplit()
            fmt( "%.3g after, %.3g held", named.second, named.first ) );
 }
 
+/**
+ * Wide open none of the filter models runs away (23.12.2026): a square wave of 0.8 through each at the synths' highest
+ * cutoff (0.42 of twice the rate), over the resonance and with the cutoff swept down from there and back.
+ */
+void testFilterTop()
+{
+    section( "the filter models wide open" );
+    constexpr double Sr2 = 96000.0;
+    float            loudest = 0.0f;
+    std::string      peaks;
+    for ( int m = 0; m < static_cast<int>( FilterModelE::COMB ); ++m )
+    {
+        const auto model = static_cast<FilterModelE>( m );
+        float      peak = 0.0f;
+        for ( const float res : { 0.35f, 0.6f, 0.9f } )
+            for ( const double semis : { 0.0, 12.0, 24.0 } )
+            {
+                FilterLane  lane;
+                const float k = FilterVoicing::feedback( model, res );
+                for ( int i = 0; i < 48000; ++i )
+                {
+                    const double t = i / Sr2;
+                    const double fc = 0.42 * Sr2 * std::pow( 2.0, -1.5 * std::fabs( std::sin( 25.0 * t ) ) );
+                    const float  x = std::fmod( 220.0 * std::pow( 2.0, semis / 12.0 ) * t, 1.0 ) < 0.5 ? 0.8f : -0.8f;
+                    const float  y = lane.tick( model, x, static_cast<float>( std::tan( PiD * fc / Sr2 ) ), k, 0.0f );
+                    peak = std::max( peak, std::isfinite( y ) ? std::fabs( y ) : 1e9f );
+                }
+            }
+        loudest = std::max( loudest, peak );
+        peaks += fmt( " %d:%.1f", m, static_cast<double>( peak ) );
+    }
+    check( loudest < 4.0f, "no filter model runs away at the highest cutoff", "peak" + peaks );
+}
+
+/**
+ * @brief The lane of the kit a percussion preset is made for: the first whose default role is one of the preset's. A preset
+ *        keeps its lane's defaults where it says nothing -- a tom on the hats' lane loses its body to their low cut --,
+ *        so it is measured where it plays (25.12.2026).
+ * @param[in] sp  the preset, or null: the first lane
+ * @return the lane
+ */
+int laneOf( const SoundPreset *sp )
+{
+    static const std::vector<int> Roles = []
+    {
+        const ParamStore p;
+        std::vector<int> out;
+        for ( int l = 0; l < PercLanes; ++l ) out.push_back( p.getInt( p.id( ModuleE::PERC, l, perc::ROLE ) ) );
+        return out;
+    }();
+    for ( int role = 0; sp != nullptr && role < NumPercRoles; ++role )
+        for ( int l = 0; ( ( sp->m_roles >> role ) & 1u ) != 0u && l < PercLanes; ++l )
+            if ( Roles[static_cast<size_t>( l )] == role ) return l;
+    return 0;
+}
+
+/**
+ * The knobs from track to track (25.12.2026): in the plugin the engine writes a track's settings on the knobs and the next
+ * track is composed from them. Composed so or from fresh knobs, a track sets the same -- the presets' loudness trims stood
+ * on the level knobs until then and added up from one track to the next, the bass 54 dB off after eleven. The deck adds
+ * them now (Deck::played): the voice plays with its preset's trim, the level knob stays where the mix has it, and a preset
+ * put on by hand brings its own until the next track. And a percussion preset sets only what its group names: the lane's
+ * own low cut and noise stay (the toms carried the closed hat's).
+ */
+void testComposeAgain()
+{
+    section( "the knobs from track to track" );
+    auto                 fresh = std::make_unique<ParamStore>(), shown = std::make_unique<ParamStore>();
+    int                  differ = 0, settings = 0, levels = 0;
+    std::string          first;
+    std::map<int, float> last;
+    for ( uint64_t seed = 1; seed <= 10; ++seed )
+    {
+        auto start = []( const Score &s )
+        {
+            std::map<int, float> m;
+            for ( const KnobSet &k : s.m_knobs )
+                if ( k.m_beat <= 1e-9 ) m[k.m_param] = k.m_value;
+            return m;
+        };
+        const Score a = composeTrack( *fresh, seed, TrackRequest{} ), b = composeTrack( *shown, seed, TrackRequest{} );
+        const std::map<int, float> ka = start( a ), kb = start( b );
+        bool                       same = ka.size() == kb.size() && a.m_notes.size() == b.m_notes.size() &&
+                                          a.m_gestures.size() == b.m_gestures.size();
+        for ( const auto &[id, v] : ka )
+        {
+            ++settings;
+            const auto it = kb.find( id );
+            if ( it != kb.end() && std::fabs( it->second - v ) <= 1e-4f * ( 1.0f + std::fabs( v ) ) ) continue;
+            same = false;
+            if ( first.empty() )
+                first = fmt( "; first: seed %d, %s", static_cast<int>( seed ), fresh->key( id ).c_str() );
+        }
+        for ( const SoundPick &s : a.m_sounds )
+        {
+            const ModuleE m = static_cast<ModuleE>( s.m_module );
+            levels += m != ModuleE::CLOUD && ka.count( fresh->id( m, s.m_instance, presetLevel( m ) ) ) != 0;
+        }
+        differ += same ? 0 : 1;
+        for ( const auto &[id, v] : kb ) shown->set( id, v );
+    }
+    check( differ == 0, "a track composed after others sets the same as one composed from fresh knobs",
+           fmt( "%d of 10 tracks differ, %d settings compared%s", differ, settings, first.c_str() ) );
+    check( levels == 0, "no preset's loudness on a level knob", fmt( "%d of them", levels ) );
+
+    const Score s = composeTrack( *fresh, 4, TrackRequest{} );
+    auto        e = std::make_unique<Engine>();
+    e->prepare( 48000.0, 256 );
+    e->load( s );
+    std::vector<float> L( 256 ), R( 256 );
+    e->process( L.data(), R.data(), 256 );
+    int         right = 0, kept = 0, picks = 0;
+    std::string off;
+    for ( const SoundPick &k : s.m_sounds )
+    {
+        const ModuleE m = static_cast<ModuleE>( k.m_module );
+        const int     id = e->params().id( m, k.m_instance, presetLevel( m ) );
+        const float   trim =
+            factoryPresets( m, m == ModuleE::PERC ? 0 : k.m_instance )[static_cast<size_t>( k.m_preset )].m_trimDb;
+        e->setPresetTrim( id, 0.0f );
+        const float without = e->played( id );
+        e->setPresetTrim( id, std::numeric_limits<float>::quiet_NaN() );
+        const float with = e->played( id );
+        const bool  shut = without <= e->params().desc( id ).m_minValue;
+        ++picks;
+        right += std::fabs( with - without - ( shut ? 0.0f : trim ) ) < 0.01f;
+        kept += m == ModuleE::CLOUD || e->params().get( id ) == e->params().defaultValue( id );
+        if ( off.empty() && std::fabs( with - without - ( shut ? 0.0f : trim ) ) >= 0.01f )
+            off = fmt( "; first: %s %+.1f, not %+.1f dB", e->params().key( id ).c_str(), with - without, trim );
+    }
+    check( picks > 20 && right == picks && kept == picks,
+           "every voice plays with its preset's trim, its level knob where it was",
+           fmt( "%d voices, %d right, %d knobs untouched%s", picks, right, kept, off.c_str() ) );
+    // A preset put on by hand: its own trim, until the next track.
+    const int   lead = e->params().id( ModuleE::POLY, 0, poly::LEVEL );
+    const float own = e->played( lead );
+    e->setPresetTrim( lead, 3.0f );
+    const float byHand = e->played( lead );
+    e->load( composeTrack( *fresh, 5, TrackRequest{} ) );
+    e->process( L.data(), R.data(), 256 );
+    check( std::fabs( byHand - e->params().get( lead ) - 3.0f ) < 0.01f && std::isnan( e->presetTrim( lead ) ),
+           "a preset put on by hand brings its own, until the next track",
+           fmt( "the lead at %.1f dB with its own, %.1f with +3", own, byHand ) );
+    // A set an older version saved: the levels the trims had piled up on go back, one set without a sound stays.
+    const std::string body = "seed=4\nparam bass.cutoff=300\nparam bass.level=-40\nparam lead.level=-20\n";
+    SetFile           sf;
+    ParamStore        old, now;
+    const int         bassLevel = old.id( ModuleE::BASS, 0, synth::LEVEL );
+    const auto        readText = [&]( const char *head, ParamStore &into )
+    {
+        const std::string path = ( std::filesystem::temp_directory_path() / "parh_levels.parhset" ).string();
+        std::ofstream( path, std::ios::binary ) << head << body;
+        const bool ok = loadSet( path.c_str(), sf, into );
+        std::remove( path.c_str() );
+        return ok;
+    };
+    const bool read = readText( "# Parhelion set\n", old ) && readText( "# Parhelion set 2\n", now );
+    check( read && old.get( bassLevel ) == old.defaultValue( bassLevel ) && old.get( lead ) == -20.0f &&
+               now.get( bassLevel ) == -40.0f && now.get( lead ) == -20.0f,
+           "an older version's set is healed as it is read, a new one taken as it is",
+           fmt( "the bass at %.0f and %.0f dB", static_cast<double>( old.get( bassLevel ) ),
+                static_cast<double>( now.get( bassLevel ) ) ) );
+    // The kit: a preset leaves what its group does not name to the lane.
+    int         named = 0, astray = 0;
+    std::string where;
+    const auto &kit = factoryPresets( ModuleE::PERC, 0 );
+    for ( size_t i = 0; i < kit.size(); i += 64 )
+    {
+        const int  lane = laneOf( &kit[i] );
+        ParamStore def;
+        for ( const auto &[k, v] : presetKnobs( ModuleE::PERC, lane, kit[i] ) )
+        {
+            const bool own2 = std::find_if( kit[i].m_values.begin(), kit[i].m_values.end(),
+                                            [k]( const auto &x ) { return x.first == k; } ) != kit[i].m_values.end();
+            named += own2;
+            if ( own2 || v == def.defaultValue( def.id( ModuleE::PERC, lane, k ) ) ) continue;
+            if ( astray++ == 0 ) where = "; first: " + kit[i].m_group;
+        }
+    }
+    check( astray == 0 && named < static_cast<int>( kit.size() / 64 ) * 16,
+           "a percussion preset leaves what it does not name to its lane",
+           fmt( "%d knobs named by %zu groups, %d astray%s", named, kit.size() / 64, astray, where.c_str() ) );
+}
+
 /** @brief Every section, in the order they run. */
 const TestSection Sections[] = {
+    { "testFilterTop", testFilterTop },
+    { "testComposeAgain", testComposeAgain },
     { "testTempoMap", testTempoMap },
     { "testParams", testParams },
     { "testKickPhase", testKickPhase },

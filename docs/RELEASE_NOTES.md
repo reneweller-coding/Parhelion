@@ -1,5 +1,21 @@
 # Parhelion release notes
 
+## 1.3.1 (25.12.2026): faults put right
+
+**Tracks that start where they should** (a fault in every version up to 1.3.0). In the plugin the loudness correction of
+the chosen presets stood on the level faders and added up with every new track: after ten of them the bass could be 50 dB
+off. The correction is part of the sound now and the faders stay where the mix or your hand puts them. Projects and sets
+saved by an older version are put right as they are opened: the levels of the voices go back to their defaults.
+
+**A kit with bodies again** (a fault in every version up to 1.3.0). Each percussion preset also carried the closed hat's
+low cut and noise, whatever drum it was for, so toms, congas, snares, rides and crashes sounded thin. A preset now sets
+what its group is about and leaves the rest to its lane.
+
+**Filters wide open.** The diode ladder, the Polivoks and the Wasp no longer distort when envelope and keyboard take them
+past 30 kHz.
+
+Nothing else has changed since 1.3.0.
+
 ## 1.3.0 (15.10.2026): the family plays together
 
 **The family jam** (Settings > Family jam: Off, Lead or Follow; in the plugin and in the standalone). The five

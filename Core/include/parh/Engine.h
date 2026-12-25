@@ -31,6 +31,7 @@
 #include "parh/fx/TapeEcho.h"
 #include <atomic>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace parh
@@ -181,6 +182,28 @@ public:
      * @return its value as deck A plays it
      */
     float played( int id ) const { return m_decks[0].played( id ); }
+    /**
+     * @brief A preset chosen by hand: its loudness trim stands in for that of the preset the track chose, until the next
+     *        track brings its own. Any thread.
+     * @param[in] level  the level knob of the voice it was put on
+     * @param[in] db     SoundPreset::m_trimDb; NaN for the track's own again
+     */
+    void setPresetTrim( int level, float db )
+    {
+        if ( level >= 0 && level < m_params.count() && !m_handTrims.empty() )
+            m_handTrims[static_cast<size_t>( level )].store( db, std::memory_order_relaxed );
+    }
+    /**
+     * @brief The trim of a preset chosen by hand on @p level (setPresetTrim).
+     * @param[in] level  the level knob
+     * @return the trim in dB, NaN where the track's own holds
+     */
+    float presetTrim( int level ) const
+    {
+        return level >= 0 && level < static_cast<int>( m_handTrims.size() )
+                   ? m_handTrims[static_cast<size_t>( level )].load( std::memory_order_relaxed )
+                   : std::numeric_limits<float>::quiet_NaN();
+    }
     /**
      * @brief Stems: from now on every process() call also writes the stems (Stem) into @p left[s] and @p right[s], each
      *        at least the block long. Null switches them off. Set them before the first sample: each stem runs through
@@ -455,6 +478,7 @@ private:
     float             *m_preR = nullptr;    ///< the premaster tap, right, or null
     /// The knob settings (soundsVersion): what the engine wrote on each knob (NaN: never), the deck they came from.
     std::vector<float>    m_shown;
+    std::vector<std::atomic<float>> m_handTrims;   ///< per parameter the trim of a preset a hand chose, NaN for none
     std::atomic<int>      m_lead{ -1 };         ///< the deck whose knob settings the knobs show, -1 before any
     double                m_leadGroup = -1.0;   ///< the beat of the lead deck's knob settings last shown, -1 before any
     std::atomic<uint32_t> m_soundsVersion{ 0 };   ///< how often knob settings were written onto the knobs

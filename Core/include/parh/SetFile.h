@@ -11,14 +11,15 @@
  *
  * The `.parhset` is text in the style of Ephemeris' `.ephset`:
  * @code
- *   # Parhelion set
+ *   # Parhelion set 2
  *   seed=11
  *   minutes=7
  *   set=120
  *   reroll track3.motif=1
  *   param compose.style=Uplifting
  * @endcode
- * Only the parameters that differ from their defaults are written.
+ * Only the parameters that differ from their defaults are written. The 2 says that the level knobs hold no loudness trims
+ * (25.12.2026); a set without it is healed as it is read (dropSavedTrims).
  *
  * @note Copied from Ephemeris `Core/include/eph/SetFile.h` (namespace eph, prefix EPH_) at d047d79 (27.09.2026).
  * @note Copied from Totality `Core/include/tot/SetFile.h` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.

@@ -55,6 +55,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -331,8 +332,23 @@ public:
      * @brief Plays @p values (store id, real value) while a preset is listened to in the browser -- in the store only: no
      *        undo step, nothing to the host --; endPreview() takes them back.
      * @param[in] values  (store id, real value) of the knobs
+     * @param[in] level   the level knob the preset's loudness trim corrects (levelOf), -1 for none
+     * @param[in] trim    the trim in dB, NaN for the one that plays
      */
-    void previewKnobs( const std::vector<std::pair<int, float>> &values );
+    void previewKnobs( const std::vector<std::pair<int, float>> &values, int level, float trim );
+    /**
+     * @brief The level knob a preset of @p m corrects by its loudness trim (presetLevel).
+     * @param[in] m         the synth
+     * @param[in] instance  its instance
+     * @return the parameter id, -1 for a module without presets
+     */
+    int levelOf( parh::ModuleE m, int instance ) const;
+    /**
+     * @brief The loudness trim a user preset was saved with.
+     * @param[in] file  the preset
+     * @return the trim in dB, NaN where the file names none
+     */
+    static float trimIn( const juce::File &file );
     /** @brief Back to the knobs as they were before previewKnobs (nothing when no preview plays). */
     void endPreview();
     /**
@@ -842,6 +858,8 @@ private:
     std::atomic<bool>                  m_mute{ false };       ///< muted()
     bool                               m_forceMute = false;   ///< muteForced()
     std::vector<std::pair<int, float>> m_previewSaved;        ///< the knobs a preview replaced (store id, real value)
+    int   m_previewLevel = -1;   ///< the level knob whose trim a preview replaced, -1: none
+    float m_previewTrim = std::numeric_limits<float>::quiet_NaN();   ///< the trim it replaced (Engine::presetTrim)
     std::atomic<double> m_hostBpm{ 0.0 };     ///< the host's tempo as the audio thread last saw it, 0 outside a host
     std::atomic<double> m_playedBpm{ 0.0 };   ///< the tempo the engine's score was loaded with, 0 as composed
     // Ableton Link in the standalone (02.10.2026, LinkClock.h; Settings > Ableton Link).

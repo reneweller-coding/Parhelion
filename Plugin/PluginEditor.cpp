@@ -155,6 +155,28 @@ std::vector<std::pair<int, float>> knobsOf( ParhelionProcessor &p, ModuleE m, in
     return out;
 }
 
+/**
+ * @brief The loudness trim of menu id @p menuId of synth @p m (knobsOf).
+ * @param[in] p         the processor
+ * @param[in] m         the synth
+ * @param[in] instance  its instance
+ * @param[in] menuId    the menu id
+ * @return the trim in dB, NaN where none is known
+ */
+float trimOf( ParhelionProcessor &p, ModuleE m, int instance, int menuId )
+{
+    if ( menuId >= PresetBar::UserId && menuId < PresetBar::SaveId )
+    {
+        const juce::Array<juce::File> files = p.userPresets( m, instance );
+        const int                     k = menuId - PresetBar::UserId;
+        return k >= 0 && k < files.size() ? ParhelionProcessor::trimIn( files[k] )
+                                          : std::numeric_limits<float>::quiet_NaN();
+    }
+    const std::vector<SoundPreset> &list = factoryPresets( m, instance );
+    return menuId >= 1 && menuId <= static_cast<int>( list.size() ) ? list[static_cast<size_t>( menuId - 1 )].m_trimDb
+                                                                    : std::numeric_limits<float>::quiet_NaN();
+}
+
 }   // namespace
 
 // ---------------------------------------------------------------------------------------------------
@@ -2240,8 +2262,7 @@ std::vector<frame::CommandPalette::Command> ParhelionEditor::paletteCommands()
                              {
                                  const juce::Array<juce::File> files = userPresetFiles( m_proc, m, inst );
                                  if ( k >= files.size() ) return;
-                                 m_proc.applyKnobs( "preset " + files[k].getFileNameWithoutExtension(),
-                                                    knobsOf( m_proc, m, inst, PresetBar::UserId + k ) );
+                                 m_proc.applyUserPreset( m, inst, files[k] );
                                  frame::PresetBrowser::played( "Parhelion", synthKey( m_proc.store(), m ),
                                                                files[k].getFileNameWithoutExtension() );
                                  revealId( m_proc.store().id( m, inst, 0 ) );
@@ -2331,14 +2352,18 @@ void ParhelionEditor::browsePresets( ModuleE m, int inst, std::function<void( in
     for ( size_t i = 0; i < list.size(); ++i )
         bank.m_entries.push_back( { list[i].m_name, list[i].m_group, {}, static_cast<int>( i ) + 1, false, {} } );
     bank.m_preview = [this, m, inst]( const frame::PresetBrowser::Entry &e )
-    { m_proc.previewKnobs( knobsOf( m_proc, m, inst, e.m_index ) ); };
+    {
+        m_proc.previewKnobs( knobsOf( m_proc, m, inst, e.m_index ), m_proc.levelOf( m, inst ),
+                             trimOf( m_proc, m, inst, e.m_index ) );
+    };
     bank.m_endPreview = [this] { m_proc.endPreview(); };
     bank.m_choose = [this, m, inst, chosen]( const frame::PresetBrowser::Entry &e )
     {
-        if ( e.m_index >= PresetBar::UserId )
-            m_proc.applyKnobs( "preset " + e.m_name, knobsOf( m_proc, m, inst, e.m_index ) );
-        else
+        const juce::Array<juce::File> files = userPresetFiles( m_proc, m, inst );
+        if ( const int k = e.m_index - PresetBar::UserId; k < 0 )
             m_proc.applyPreset( m, inst, e.m_index - 1 );
+        else if ( k < files.size() )
+            m_proc.applyUserPreset( m, inst, files[k] );
         if ( chosen ) chosen( e.m_index );
     };
     m_browser.open( std::move( bank ) );
