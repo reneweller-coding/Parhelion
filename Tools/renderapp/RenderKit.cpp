@@ -1,6 +1,7 @@
 /**
  * @file RenderKit.cpp
  * @brief The render app's files, renderer, queue, command line, self-test and application (RenderKit.h).
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "RenderKit.h"

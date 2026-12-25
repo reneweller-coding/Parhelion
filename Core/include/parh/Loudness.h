@@ -15,8 +15,7 @@
  *   guide: between 0 and +1, never below 0 for longer than a second), and how far the side lies under the mid.
  *
  * Offline: the meter keeps every 100 ms hop (a few hundred kilobytes an hour) and computes its report at the end.
- * @note Copied from Ephemeris `Core/include/eph/Loudness.h` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/include/tot/Loudness.h` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

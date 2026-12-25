@@ -7,8 +7,7 @@
  * the data turned out larger than a 32-bit size allows, close() rewrites 'RIFF' as 'RF64' and the
  * 'JUNK' chunk as the 'ds64' chunk that carries the 64-bit sizes (EBU Tech 3306).
  * @note Copied from Phosphene `Core/src/WavWriter.cpp` at 9a2f615 (24.09.2026); namespace eph, prefix EPH_.
- * @note Copied from Ephemeris `Core/src/WavWriter.cpp` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/src/WavWriter.cpp` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "parh/WavWriter.h"

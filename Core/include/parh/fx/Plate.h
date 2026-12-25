@@ -12,8 +12,7 @@
  * A plate is denser and brighter than the hall and has no early reflections of a room: the sound of the
  * EMT 140 on a seventies record. The decay time is turned into the tank's gain: a round through both halves
  * takes 0.716 s and passes the gain four times, so gain = 0.001^(0.179 / T60).
- * @note Copied from Ephemeris `Core/include/eph/fx/Plate.h` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/include/tot/fx/Plate.h` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

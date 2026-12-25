@@ -11,8 +11,7 @@
  * a `LIST/INFO` tag (INAM title, IART artist, IGNR genre, ICMT comment, ISFT software). Both are written after the
  * audio when the file is closed, so a file that never gets any stays exactly what it was.
  * @note Copied from Phosphene `Core/include/phos/WavWriter.h` at 9a2f615 (24.09.2026); namespace eph, prefix EPH_.
- * @note Copied from Ephemeris `Core/include/eph/WavWriter.h` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/include/tot/WavWriter.h` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

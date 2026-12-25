@@ -27,7 +27,8 @@
  *
  * **The equaliser** is a low shelf, four bells and a high shelf on both channels (ToneEq). Feed-forward from the
  * input, so nothing in the loop can swing. Amount 0 with every trim back at 0 dB is a true bypass.
- * @note Copied from Noctuary `Core/include/ambient/Balance.h` (21.10.2026, the family's canonical copy); namespace parh.
+ * @note Copied from Noctuary `Core/include/ambient/Balance.h` (21.10.2026, the family's canonical copy); namespace eph.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

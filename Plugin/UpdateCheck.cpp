@@ -1,7 +1,7 @@
 /**
  * @file UpdateCheck.cpp
  * @brief The update check (UpdateCheck.h).
- * @note Copied from Totality `Plugin/UpdateCheck.cpp` at 4d3c0d2 (29.09.2026); renamed to Parhelion (namespace parh, prefix PARH_).
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "UpdateCheck.h"
@@ -14,14 +14,14 @@ const char *const Releases =
 constexpr juce::int64 Day = 24 * 60 * 60 * 1000;                                  ///< a day, ms
 
 /**
- * @brief The check's settings file: Parhelion.updates beside the standalone's settings.
+ * @brief The check's settings file: Ephemeris.updates beside the standalone's settings.
  * @return the settings file's options
  */
 juce::PropertiesFile::Options options()
 {
     juce::PropertiesFile::Options o;
     o.applicationName = "Parhelion";
-    o.filenameSuffix = ".updates";   // its own file: the standalone keeps its window and audio in Parhelion.settings
+    o.filenameSuffix = ".updates";   // its own file: the standalone keeps its window and audio in Ephemeris.settings
     o.folderName = "Parhelion";
     o.osxLibrarySubFolder = "Application Support";
     return o;

@@ -1,7 +1,8 @@
 /**
  * @file Image.cpp
  * @brief The master's image (see Image.h).
- * @note Copied from Totality `Core/src/fx/Image.cpp` (20.10.2026); namespace parh.
+ * @note Copied from Totality `Core/src/fx/Image.cpp` (20.10.2026); namespace eph.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "parh/fx/Image.h"

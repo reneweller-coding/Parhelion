@@ -12,7 +12,8 @@
  * using trapezoidal integration and equivalent currents", 2013): stable when their gains move, which they do slowly,
  * a block at a time. The coefficients live here and the states apart (State), so that one set of coefficients runs
  * the mix and every stem alike -- the filters are linear, the stems still sum to the mix.
- * @note Copied from Totality `Core/include/tot/fx/ToneEq.h` (20.10.2026); namespace parh.
+ * @note Copied from Totality `Core/include/tot/fx/ToneEq.h` (20.10.2026); namespace eph.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

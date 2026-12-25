@@ -18,8 +18,7 @@
  * Reading is by four-point Hermite interpolation. Ping-pong feeds each side's loop into the other.
  *
  * Deterministic: the drift has its own stream, seeded once.
- * @note Copied from Ephemeris `Core/include/eph/fx/TapeEcho.h` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/include/tot/fx/TapeEcho.h` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

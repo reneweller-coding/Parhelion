@@ -2,8 +2,7 @@
  * @file Clock.cpp
  * @brief Note divisions and the tempo map.
  * @note Copied from Phosphene `Core/src/Clock.cpp` at 9a2f615 (24.09.2026); namespace eph, prefix EPH_.
- * @note Copied from Ephemeris `Core/src/Clock.cpp` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/src/Clock.cpp` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "parh/Clock.h"

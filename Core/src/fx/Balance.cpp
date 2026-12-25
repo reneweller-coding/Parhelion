@@ -1,7 +1,8 @@
 /**
  * @file Balance.cpp
  * @brief The master's tonal balance (see Balance.h).
- * @note Copied from Noctuary `Core/src/Balance.cpp` (21.10.2026); namespace parh.
+ * @note Copied from Noctuary `Core/src/Balance.cpp` (21.10.2026); namespace eph.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "parh/fx/Balance.h"

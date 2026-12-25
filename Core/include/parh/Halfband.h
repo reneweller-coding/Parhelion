@@ -12,8 +12,7 @@
  * processing schemes for efficient interpolation and decimation", IEE Proc. G, 1983, in the
  * formulation of Laurent de Soras' HIIR library.
  * @note Copied from Phosphene `Core/include/phos/Halfband.h` at 9a2f615 (24.09.2026); namespace eph, prefix EPH_.
- * @note Copied from Ephemeris `Core/include/eph/Halfband.h` at d047d79 (27.09.2026); namespace parh, prefix PARH_.
- * @note Copied from Totality `Core/include/tot/Halfband.h` at 4d3c0d2 (29.09.2026); namespace parh, prefix PARH_.
+ * @note Shared by the generators; its home is in Ephemeris: change it there, then run Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
