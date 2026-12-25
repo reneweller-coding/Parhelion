@@ -1181,6 +1181,130 @@ void writeStab( const MelodyContext &c, uint64_t seed )
     }
 }
 
+void writeCue( const MelodyContext &c, uint64_t seed )
+{
+    const Harmony  &h = *c.m_harmony;
+    const StepFrame f = frameOf( h );
+    Rng             r;
+    r.seed( seed );
+    std::vector<NoteEvent> cues;
+    for ( const Vacuum &v : c.m_plan->m_vacuums )
+    {
+        const float u = r.uniform(), run = r.uniform();
+        if ( v.m_kickOn4 || v.m_from > 2.0 || u >= 0.5f ) continue;
+        // The tune's first note in the drop, on its first beat (the highest where a chord stands there).
+        const double     drop = 4.0 * ( v.m_bar + 1 );
+        const NoteEvent *first = nullptr;
+        for ( const NoteEvent &n : c.m_score->m_notes )
+            if ( ( n.m_part == PartE::LEAD || n.m_part == PartE::PIANO ) && n.m_voice == 0 && n.m_beat >= drop - 1e-6 &&
+                 n.m_beat < drop + 1.0 &&
+                 ( first == nullptr || n.m_beat < first->m_beat - 1e-6 ||
+                   ( n.m_beat < first->m_beat + 1e-6 && n.m_pitch > first->m_pitch ) ) )
+                first = &n;
+        if ( first == nullptr ) continue;
+        const int      b = clampBar( h, v.m_bar + 1 ), shift = h.m_shift[static_cast<size_t>( b )];
+        const ScaleDef sc = scaleAt( f, h, b );
+        int            at = -1, base = atOrAbove( f.m_tonicPc, 36 );
+        for ( ; base < 108 && at < 0; base += 12 )
+            for ( int s = 3; s < CorpusAlpha && at < 0; ++s )
+                if ( stepPitch( s, base, sc ) + shift == first->m_pitch ) at = s;
+        base -= 12;
+        if ( at < 0 ) continue;
+        // Three sixteenths, two eighths, or the fifth below and the step.
+        const int    steps = run < 0.45f ? 3 : 2;
+        const double grid = run < 0.45f ? 0.25 : 0.5;
+        for ( int i = 0; i < steps; ++i )
+        {
+            const int below = run >= 0.75f && i == 0 ? 4 : steps - i;
+            const int step = std::max( 0, at - below );
+            cues.push_back( NoteEvent{ drop - grid * ( steps - i ), 0.9 * grid, first->m_part,
+                                       std::clamp( stepPitch( step, base, sc ) + shift, 0, 127 ), 0.7f + 0.1f * i, 0,
+                                       false, false, 2 } );
+        }
+    }
+    c.m_score->m_notes.insert( c.m_score->m_notes.end(), cues.begin(), cues.end() );
+}
+
+void writeElectricPiano( const MelodyContext &c, uint64_t seed )
+{
+    // A chord's strokes in a bar: the sixteenth it falls on, its length in beats, how firm it is.
+    struct Stroke
+    {
+        int    m_step;
+        double m_length;
+        float  m_velocity;
+    };
+    // Two bars each. In the breaks: held; struck again in the middle; leaning on the "and" of two.
+    static const std::vector<Stroke> Held[3][2] = { { { { 0, 3.7, 0.5f } }, { { 0, 3.7, 0.45f } } },
+                                                    { { { 0, 1.9, 0.5f }, { 8, 1.7, 0.36f } }, { { 0, 3.7, 0.45f } } },
+                                                    { { { 0, 1.3, 0.5f }, { 6, 2.3, 0.42f } },
+                                                      { { 0, 3.7, 0.45f } } } };
+    // In the grooves, off the beat, as the dub chords stand: with air around them.
+    static const std::vector<Stroke> Comp[4][2] = { { { { 3, 0.5, 0.55f }, { 6, 1.2, 0.45f } }, { { 3, 0.5, 0.52f } } },
+                                                    { { { 6, 1.6, 0.55f } }, { { 6, 0.4, 0.5f }, { 11, 1.0, 0.42f } } },
+                                                    { { { 2, 0.4, 0.5f }, { 10, 1.2, 0.5f } }, { { 10, 1.2, 0.48f } } },
+                                                    { { { 0, 0.5, 0.5f }, { 7, 1.6, 0.5f } },
+                                                      { { 7, 1.6, 0.46f }, { 14, 0.4, 0.36f } } } };
+    const Plan                      &plan = *c.m_plan;
+    const Harmony                   &h = *c.m_harmony;
+    Rng                              r;
+    r.seed( seed );
+    const auto &held = Held[r.below( 3 )];
+    const auto &comp = Comp[r.below( 4 )];
+    const bool  broken = r.uniform() < 0.4f;   // the break's chords note by note
+    const bool  figure = r.uniform() < 0.6f;   // three single notes up at the end of eight bars of a break
+    const int   turn = r.below( 2 );           // which sixteen bars of a groove it plays
+    int         centre = 67 + r.below( 4 );    // where its hand is
+    for ( int bar = 0; bar < plan.m_bars; ++bar )
+    {
+        const int sec = plan.sectionAt( bar );
+        if ( sec < 0 ) continue;
+        const Section     &s = plan.m_sections[static_cast<size_t>( sec )];
+        const int          in = bar - static_cast<int>( std::lround( s.m_beat / 4.0 ) );
+        const SectionKindE kind = s.m_kind;
+        const bool         rest = kind == SectionKindE::BREAK || kind == SectionKindE::BREAKDOWN;
+        const bool         plays = kind == SectionKindE::GROOVE || kind == SectionKindE::DROP;
+        // A drop is let in first; a breakdown opens with the pad alone.
+        if ( !rest && !plays ) continue;
+        if ( rest && in < static_cast<int>( s.m_length / 16.0 ) ) continue;
+        if ( plays && ( ( in / 16 ) % 2 != turn || plan.at( bar, LayerE::STAB ) != LayerStateE::OFF ) ) continue;
+        // Three tones around the hand, each as near to it as it lies.
+        std::array<int, 3> tone{};
+        for ( int i = 0; i < 3; ++i ) tone[static_cast<size_t>( i )] = atOrAbove( h.pc( bar, i ), centre - 5 );
+        std::sort( tone.begin(), tone.end() );
+        const int middle = ( tone[0] + tone[1] + tone[2] ) / 3;
+        centre = std::clamp( middle > centre + 1 ? centre + 1 : ( middle < centre - 1 ? centre - 1 : centre ), 64, 72 );
+        auto play = [&]( double beat, double len, int pitch, float velocity )
+        {
+            const size_t before = c.m_score->m_notes.size();
+            c.note( beat, len, PartE::PIANO, pitch, velocity );
+            if ( c.m_score->m_notes.size() > before ) c.m_score->m_notes.back().m_voice = 1;
+        };
+        const double b0 = 4.0 * bar;
+        if ( rest && figure && in % 8 == 7 )
+        {
+            for ( int i = 0; i < 3; ++i )
+            {
+                play( b0, 1.8, tone[static_cast<size_t>( i )], 0.42f );
+                play( b0 + 2.0 + 0.5 * i, i == 2 ? 0.95 : 0.6, tone[static_cast<size_t>( i )] + 12, 0.4f + 0.05f * i );
+            }
+            continue;
+        }
+        if ( rest && broken )
+        {
+            static const int Step[4] = { 0, 3, 6, 10 };
+            for ( int i = 0; i < 4; ++i )
+                play( b0 + 0.25 * Step[i], 3.7 - 0.25 * Step[i], i < 3 ? tone[static_cast<size_t>( i )] : tone[0] + 12,
+                      0.5f - 0.03f * i );
+            continue;
+        }
+        for ( const Stroke &k : ( rest ? held : comp )[static_cast<size_t>( bar % 2 )] )
+            for ( int i = 0; i < 3; ++i )   // (a hand's chord is no single moment: the tones a few milliseconds apart)
+                play( b0 + 0.25 * k.m_step + 0.012 * i, k.m_length - 0.012 * i, tone[static_cast<size_t>( i )],
+                      k.m_velocity );
+    }
+}
+
 void writeAcid( const MelodyContext &c, uint64_t seed )
 {
     const Plan    &plan = *c.m_plan;

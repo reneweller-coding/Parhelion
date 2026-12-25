@@ -491,14 +491,16 @@ const ParamDesc SfxParams[sfx::COUNT] = {
     { "plate_send", "Plate Send", "", 0.0f, 1.0f, 0.1f, CurveE::LINEAR },
 };
 
-const char *const PianoInstrumentChoices[] = { "Grand", "Baby Grand", "Upright", "Soft" };   ///< piano.instrument
+const char *const PianoInstrumentChoices[] = {
+    "Grand", "Baby Grand", "Upright", "Soft", "Rhodes", "Wurlitzer"
+};   ///< piano.instrument
 
 /**
  * The physical piano (PLAN 5.8): the instrument first (read at load), then what acts while it plays. Level -6 dB and a
  * low cut at 80 Hz keep it off the kick's and the sub's range; the hall carries it (Dok. 5: 2 to 4 s).
  */
 const ParamDesc PianoParams[piano::COUNT] = {
-    { "instrument", "Instrument", "", 0.0f, 3.0f, 0.0f, CurveE::CHOICE, PianoInstrumentChoices },
+    { "instrument", "Instrument", "", 0.0f, 5.0f, 0.0f, CurveE::CHOICE, PianoInstrumentChoices },
     { "hardness", "Hardness", "", 0.25f, 4.0f, 1.0f, CurveE::LOG },
     { "strike", "Strike Point", "", -1.0f, 1.0f, 0.0f, CurveE::LINEAR },
     { "unison", "Unison Width", "ct", 0.0f, 6.0f, 1.0f, CurveE::LINEAR },
@@ -519,6 +521,13 @@ const ParamDesc PianoParams[piano::COUNT] = {
     { "plate_send", "Plate Send", "", 0.0f, 1.0f, 0.1f, CurveE::LINEAR },
     { "hall_send", "Hall Send", "", 0.0f, 1.0f, 0.35f, CurveE::LINEAR },
     PARH_MOD_CORE( PianoModDestNames, 4.0f ),
+    { "bark", "Bark", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },   // the electric pianos (26.12.2026)
+    { "bell", "Bell", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
+    { "ring", "Ring", "x", 0.3f, 3.0f, 1.2f, CurveE::LOG },
+    { "tremolo", "Tremolo", "", 0.0f, 1.0f, 0.3f, CurveE::LINEAR },
+    { "trem_rate", "Tremolo Rate", "Hz", 0.2f, 10.0f, 3.5f, CurveE::LOG },
+    { "tone", "Tone", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
+    { "drive", "Drive", "", 0.0f, 1.0f, 0.15f, CurveE::LINEAR },
 };
 
 /** The string section (PLAN 5.9): six players a note, the bow at half Schelleng's upper force, the hall behind it. */

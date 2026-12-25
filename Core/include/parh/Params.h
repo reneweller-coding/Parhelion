@@ -552,14 +552,14 @@ namespace piano
 {
 enum : int
 {
-    INSTRUMENT,   ///< PianoInstrument: Grand, Baby Grand, Upright, Soft (the dull piano of Dok. 5)
-    HARDNESS,     ///< factor on the hammer felt's stiffness
-    STRIKE,       ///< the strike point, -1 towards the agraffe .. 1 deeper
-    UNISON,       ///< cents between the outer strings of a course
-    INHARM,       ///< factor on the strings' inharmonicity
-    IMPEDANCE,    ///< factor on the bridge's admittance
-    STRETCH,      ///< factor on the tuning's stretch
-    CONDITION,    ///< random mistuning of each string, cents
+    INSTRUMENT,   ///< PianoInstrument: Grand, Baby Grand, Upright, Soft (the dull piano of Dok. 5); FirstElectric on: EPiano.h
+    HARDNESS,    ///< factor on the hammer felt's stiffness
+    STRIKE,      ///< the strike point, -1 towards the agraffe .. 1 deeper
+    UNISON,      ///< cents between the outer strings of a course
+    INHARM,      ///< factor on the strings' inharmonicity
+    IMPEDANCE,   ///< factor on the bridge's admittance
+    STRETCH,     ///< factor on the tuning's stretch
+    CONDITION,   ///< random mistuning of each string, cents
     LEVEL,
     PEDAL,         ///< dB; the sustain pedal 0 .. 1 (the middle: the half pedal)
     SYMPATHETIC,   ///< gain on the strings ringing along (1: as the physics gives it)
@@ -572,11 +572,43 @@ enum : int
     ROOM_SEND,
     PLATE_SEND,
     HALL_SEND,
-    MOD_FIRST,   ///< the modulation block's core (48 knobs; Phase 5b)
-    COUNT = MOD_FIRST + 48
+    MOD_FIRST,               ///< the modulation block's core (48 knobs; Phase 5b)
+    BARK = MOD_FIRST + 48,   ///< the electric pianos (instrument 4 and 5, EPiano.h; 26.12.2026): the pickup's asymmetry
+    BELL,                    ///< the Rhodes' bell (the tine's high mode)
+    RING,                    ///< factor on the tines' ring
+    TREMOLO,                 ///< the tremolo's depth (the Suitcase's stereo vibrato, the Wurlitzer's tremolo)
+    TREM_RATE,               ///< its rate, Hz
+    TONE,                    ///< 0 dark .. 1 bright
+    DRIVE,                   ///< the preamp
+    COUNT
 };
 constexpr int FirstPlayKnob = LEVEL;   ///< the knobs before it change the design
+constexpr int FirstElectric = 4;       ///< piano.instrument from here on: the Rhodes, the Wurlitzer
 }   // namespace piano
+
+/** @brief The electric pianos (EPiano.h). */
+enum class EPianoModelE : int
+{
+    RHODES = 0,   ///< tine, tonebar and the electromagnetic pickup: the bell and the bark
+    WURLITZER,    ///< the reed and the electrostatic pickup: reedier, shorter
+    COUNT
+};
+/** @brief What the electric piano reads (EPiano::update); the deck fills it from the piano module's knobs. */
+namespace epiano
+{
+enum : int
+{
+    MODEL,       ///< EPianoModelE
+    BARK,        ///< the pickup's asymmetry: the bark of a hard stroke
+    BELL,        ///< the Rhodes' bell (the tine's high mode)
+    DECAY,       ///< factor on the ring
+    TREMOLO,     ///< the tremolo's depth
+    TREM_RATE,   ///< its rate, Hz
+    TONE,        ///< 0 dark .. 1 bright
+    DRIVE,       ///< the preamp
+    COUNT
+};
+}   // namespace epiano
 /** @brief Parameters of the string section (PLAN 5.9, Strings.h). */
 namespace strings
 {

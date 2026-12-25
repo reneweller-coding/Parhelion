@@ -20,6 +20,7 @@ add_library(ParhelionCore STATIC
     src/synth/Kit.cpp
     src/synth/Synth.cpp
     src/synth/Piano.cpp
+    src/synth/EPiano.cpp
     src/synth/Strings.cpp
     src/synth/Choir.cpp
     src/synth/Brass.cpp

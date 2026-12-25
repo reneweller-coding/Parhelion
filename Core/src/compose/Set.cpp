@@ -458,6 +458,11 @@ SetScore composeSet( const ParamStore &p, uint64_t seed, double minutes, const C
         std::vector<NoteEvent> notes;
         for ( PartE part : { PartE::LEAD, PartE::PIANO, PartE::PLUCK } )
         {
+            // (An electric piano that only accompanies has no hook; 26.12.2026.)
+            if ( part == PartE::PIANO &&
+                 std::none_of( scores[i].m_notes.begin(), scores[i].m_notes.end(),
+                               []( const NoteEvent &n ) { return n.m_part == PartE::PIANO && n.m_voice == 0; } ) )
+                continue;
             for ( const NoteEvent &note : scores[i].m_notes )
                 if ( note.m_part == part && note.m_beat >= hook && note.m_beat < hook + 8.0 * Bar )
                     notes.push_back( note );

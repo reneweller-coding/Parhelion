@@ -294,7 +294,7 @@ void testStudyForm()
         }
     int inVacuum = 0;
     for ( const NoteEvent &n : sc.m_notes )
-        if ( n.m_beat >= drop - 1.0 && n.m_beat < drop ) ++inVacuum;
+        if ( n.m_beat >= drop - 1.0 && n.m_beat < drop && n.m_voice != 2 ) ++inVacuum;   // (the cue may: writeCue)
     check( drop > 0.0 && inVacuum == 0, "the last beat before the drop is empty (Dok. 6, rule 5)",
            fmt( "%d notes start in it", inVacuum ) );
     std::set<double> ghosts;
@@ -776,7 +776,7 @@ void testHarmony()
         }
     }
     // The turn (23.12.2026): from the main drop on every second pass of the loop changes one chord, before it none.
-    int tracks = 0, turned = 0, early = 0, wide = 0;
+    int tracks = 0, turned = 0, early = 0, wide = 0, answered = 0;
     for ( int st = 0; st < static_cast<int>( StyleE::COUNT ); ++st )
     {
         const StyleProfile &prof = styleProfile( static_cast<StyleE>( st ) );
@@ -796,6 +796,8 @@ void testHarmony()
             const int      pass = h.m_pass;
             turned += h.m_turnBar >= 0;
             early += h.m_turnBar >= 0 && h.m_turnBar < start;
+            answered += h.m_answer != 0;
+            if ( h.m_answer != 0 ) continue;   // (its second half has chords of its own: testComposer)
             // Two passes side by side: no more than one chord apart.
             for ( int b = start; b + 2 * pass <= start + n; b += 2 * pass )
             {
@@ -807,10 +809,10 @@ void testHarmony()
             }
         }
     }
-    check(
-        turned >= tracks / 2 && turned < tracks && early == 0 && wide == 0,
-        "from the main drop on every second pass of the loop turns one chord",
-        fmt( "%d of %d tracks, %d before the main drop, %d passes with more than one", turned, tracks, early, wide ) );
+    check( turned >= tracks / 2 && turned < tracks && early == 0 && wide == 0,
+           "from the main drop on every second pass of the loop turns one chord, or answers with its own",
+           fmt( "%d of %d tracks (%d answers), %d before the main drop, %d turns with more than one", turned, tracks,
+                answered, early, wide ) );
     check( liftBad == 0, "the two bars before a drop on VII (major: V)", fmt( "%d drops", liftBad ) );
     check( resolveBad == 0, "the drop resolves on the tonic chord", fmt( "%d drops", resolveBad ) );
     check( scaleBad == 0, "every chord tone in the chord's scale (the major V of harmonic minor aside)",
@@ -969,7 +971,7 @@ void testComposer()
     check( matrixMoved >= 6, "and moves the layer matrix (mostly)", fmt( "%d of 12", matrixMoved ) );
     // The vacuum before a drop (rule 5, Phosphene's four): all four drawn over some tracks, and nothing sounds in one but
     // the kick on the last beat where the variant keeps it.
-    int kinds[4] = {}, loud = 0;
+    int kinds[4] = {}, loud = 0, cues = 0;
     for ( uint64_t seed = 1; seed <= 12; ++seed )
     {
         const StyleProfile &prof = styleProfile( StyleE::UPLIFTING );
@@ -983,6 +985,11 @@ void testComposer()
         for ( const NoteEvent &n : sc.m_notes )
         {
             if ( n.m_part == PartE::FX ) continue;   // (the riser and the reverse crash run into the drop)
+            if ( n.m_voice == 2 )
+            {
+                ++cues;   // (the cue: the lead's own upbeat on the last beat)
+                continue;
+            }
             for ( const Vacuum &v : plan.m_vacuums )
                 if ( n.m_beat >= 4.0 * v.m_bar + v.m_from - 1e-9 && n.m_beat < 4.0 * ( v.m_bar + 1 ) &&
                      !( v.m_kickOn4 && ( n.m_part == PartE::KICK || n.m_part == PartE::GHOST ) &&
@@ -993,7 +1000,31 @@ void testComposer()
     check(
         kinds[0] > 0 && kinds[1] > 0 && kinds[2] > 0 && kinds[3] > 0, "the four vacuums before a drop",
         fmt( "a beat %d, two beats %d, the bar %d, the kick alone on 4 %d", kinds[0], kinds[1], kinds[2], kinds[3] ) );
-    check( loud == 0, "nothing sounds in a vacuum but the kick it keeps", fmt( "%d notes", loud ) );
+    check( loud == 0 && cues > 0, "nothing sounds in a vacuum but the kick it keeps and the cue into the drop",
+           fmt( "%d notes, %d of cues", loud, cues ) );
+    // The loop's answer (26.12.2026, Harmony.h AnswerE): about its share of the tracks, all three kinds, at least three
+    // chords of four other than the loop's in their place, and no chord twice in a row at the seams.
+    {
+        const StyleProfile &prof = styleProfile( StyleE::UPLIFTING );
+        int                 answers[4] = {}, bad = 0;
+        for ( uint64_t seed = 1; seed <= 200; ++seed )
+        {
+            const Plan    plan = planTrack( prof, 256, seed );
+            const Harmony h = composeHarmony( plan, prof, 9, static_cast<int>( ScaleE::AEOLIAN ), mixSeed( seed, 77 ) );
+            ++answers[h.m_answer];
+            if ( h.m_answer == 0 || h.m_turnBar < h.m_pass || h.m_turnBar + h.m_pass > plan.m_bars ) continue;
+            int other = 0;
+            for ( int b = 0; b < h.m_pass; ++b )
+                other += h.m_bars[static_cast<size_t>( h.m_turnBar + b )].m_degree !=
+                         h.m_bars[static_cast<size_t>( h.m_turnBar + b - h.m_pass )].m_degree;
+            bad += 2 * other < h.m_pass;
+        }
+        const int n = answers[1] + answers[2] + answers[3];
+        check(
+            n >= 40 && n <= 100 && answers[1] > 5 && answers[2] > 5 && answers[3] > 5 && bad == 0,
+            "the loop gets an answer in a third of the tracks, of all three kinds",
+            fmt( "of 200: BCDB %d, EFAB %d, EFGH %d; %d too like the loop", answers[1], answers[2], answers[3], bad ) );
+    }
     // The filter runs (23.12.2026). The 303's rise plays to its end: until then a step every eight bars cut it short. No
     // voice of the lead, the pluck and the arp stands still while it plays, and Deep's pad opens in its breakdown. And
     // the acid line is a riff: over one root most of its bars are one bar.
@@ -1756,6 +1787,102 @@ void testPiano()
                "with the pedal down the other strings ring along, under the note",
                fmt( "%.1f dB of the note, peak %+.2f dB", db, 20.0 * std::log10( peakWith / peakWithout ) ) );
     }
+}
+
+/**
+ * The electric piano (26.12.2026): Deep plays one in about half its tracks, Uplifting, Acid and Dream House never; its notes
+ * are the chord's, it is accompaniment, its sound comes from the electric groups and the piano's stays acoustic; it sounds,
+ * ends, and is the same at any block size.
+ */
+void testElectricPiano()
+{
+    section( "the electric piano" );
+    auto  p = std::make_unique<ParamStore>();
+    int   with[5] = {}, notes = 0, foreign = 0, melody = 0, wrongSound = 0, over = 0;
+    Score one;
+    for ( int style = 0; style < 5; ++style )
+    {
+        p->set( p->id( ModuleE::COMPOSE, 0, compose::STYLE ), static_cast<float>( style ) );
+        for ( uint64_t seed = 1; seed <= 24; ++seed )
+        {
+            const Score sc = composeTrack( *p, seed );
+            int         mine = 0;
+            bool        electric = false;
+            for ( const SoundPick &k : sc.m_sounds )
+                if ( k.m_module == static_cast<int>( ModuleE::PIANO ) )
+                    electric = factoryPresets( ModuleE::PIANO )[static_cast<size_t>( k.m_preset )].m_roles == 2u;
+            for ( const NoteEvent &n : sc.m_notes )
+            {
+                if ( n.m_part != PartE::PIANO ) continue;
+                if ( style == 2 )
+                {
+                    wrongSound += electric;
+                    break;
+                }
+                ++mine;
+                melody += n.m_voice == 0;
+                // The pad holds the chord it plays over (where the pad plays).
+                bool pad = false, fits = false;
+                for ( const NoteEvent &q : sc.m_notes )
+                {
+                    if ( q.m_beat > n.m_beat + 1e-6 ) break;
+                    if ( q.m_part != PartE::PAD || q.m_beat + q.m_length < n.m_beat + 0.1 ) continue;
+                    pad = true;
+                    fits = fits || ( n.m_pitch - q.m_pitch ) % 12 == 0;
+                }
+                over += pad;
+                foreign += pad && !fits;
+            }
+            if ( style == 2 || mine == 0 ) continue;
+            wrongSound += !electric;
+            notes += mine;
+            ++with[style];
+            if ( style == 4 && one.m_notes.empty() ) one = sc;
+        }
+    }
+    check( with[4] >= 6 && with[4] <= 18 && with[1] >= 1 && with[1] <= 10 && with[0] + with[2] + with[3] == 0,
+           "Deep plays it in about half its tracks, Progressive now and then",
+           fmt( "of 24 each: Deep %d, Progressive %d, the others %d", with[4], with[1], with[0] + with[2] + with[3] ) );
+    check( over > 300 && foreign == 0 && melody == 0, "only the chords' own tones, marked as accompaniment",
+           fmt( "%d notes, %d over the pad's chord, %d foreign, %d as a melody", notes, over, foreign, melody ) );
+    check( wrongSound == 0, "a Rhodes or a Wurlitzer where it accompanies, a piano where it has the melody",
+           fmt( "%d wrong", wrongSound ) );
+    if ( one.m_notes.empty() ) return;
+    // Alone: everything but the piano's notes taken out.
+    std::vector<NoteEvent> keys;
+    for ( const NoteEvent &n : one.m_notes )
+        if ( n.m_part == PartE::PIANO ) keys.push_back( n );
+    const double from = std::floor( keys.front().m_beat / 4.0 ) * 4.0;
+    one.m_notes.clear();
+    for ( const NoteEvent &n : keys )
+        if ( n.m_beat < from + 8.0 ) one.m_notes.push_back( n );
+    auto render = [&]( int block, double seconds )
+    {
+        auto e = std::make_unique<Engine>();
+        e->params().copyValuesFrom( *p );
+        e->prepare( 48000.0, block );
+        e->load( one );
+        e->seek( from );
+        std::vector<float> out, L( static_cast<size_t>( block ) ), R( static_cast<size_t>( block ) );
+        const int          n = static_cast<int>( seconds * 48000.0 );
+        for ( int done = 0; done < n; done += block )
+        {
+            const int m = std::min( block, n - done );
+            e->process( L.data(), R.data(), m );
+            out.insert( out.end(), L.begin(), L.begin() + m );
+        }
+        return out;
+    };
+    const std::vector<float> a = render( 512, 6.0 ), b = render( 37, 6.0 );
+    size_t                   diff = 0;
+    float                    peak = 0.0f;
+    for ( size_t i = 0; i < a.size(); ++i )
+    {
+        diff += std::memcmp( &a[i], &b[i], sizeof( float ) ) != 0;
+        peak = std::max( peak, std::fabs( a[i] ) );
+    }
+    check( peak > 0.005f && diff == 0, "it sounds, the same at any block size",
+           fmt( "peak %.3f, %zu samples differ", peak, diff ) );
 }
 
 /** The piano in the engine: a Dream House track at block sizes 1, 37 and 512, bit for bit, where the piano plays. */
@@ -4030,6 +4157,7 @@ const TestSection Sections[] = {
     { "testMelody", testMelody },
     { "testPiano", testPiano },
     { "testPianoBlocks", testPianoBlocks },
+    { "testElectricPiano", testElectricPiano },
     { "testOrchestra", testOrchestra },
     { "testOrchestraBlocks", testOrchestraBlocks },
     { "testVoiceTuning", testVoiceTuning },

@@ -582,6 +582,31 @@ MORE["piano"] = [
       pn(L(0, 1, 2), (1, 2.4), imped=(1.9, 3), extra=[("sympathetic", 0, .3, "R"), ("damper_noise", .1, .5, "R")]), [src(.7, VEL, PN_HARD, .15, .3)]),
 ]
 
+# the electric pianos (26.12.2026; EPiano.h, from Skybreak): in the piano's place, picked where the composer wants one
+def ep(instrument, bark, bell=(.2, .7), ring=(.8, 1.8), tremolo=(0, .4), rate=(2.5, 6), tone=(.3, .8), drive=(0, .3)):
+    return [("instrument", instrument, None, "R"), ("tone", tone[0], tone[1], "A"), ("bark", bark[0], bark[1], "B"),
+            ("bell", bell[0], bell[1], "R"), ("ring", ring[0], ring[1], "R"), ("tremolo", tremolo[0], tremolo[1], "R"),
+            ("trem_rate", rate[0], rate[1], "R"), ("drive", drive[0], drive[1], "R")]
+RHODES, WURLITZER, ELECTRIC = 4, 5, [1]
+MORE["piano"] += [
+    G("Stage Rhodes", (.4, .9, .6, .2, 1), "Suitcase, Sparkletop, Seventy-Three, Eighty-Eight, Tine Piano, Tonebar, Harp Cover, Silver Top",
+      ep(L(RHODES), (.25, .7), tremolo=(.1, .45)), roles=ELECTRIC),
+    G("Reed Piano", (.3, .8, .6, .3, .7), "Reed, Two-Hundred, Classroom, Butterscotch, Beige Case, Flip-Top, Student Model, Reed Bar",
+      ep(L(WURLITZER), (.3, .8), tremolo=(0, .4), rate=(4.5, 6.5), drive=(.1, .4)), roles=ELECTRIC),
+    G("Ring Road Keys", (.2, .7, .4, .3, 1), "Underpass, Ring Road, Taillight, Dashboard, Toll Booth, Overpass, Slip Road, Lay-By",
+      ep(L(RHODES, WURLITZER), (.1, .5), bell=(0, .3), ring=(1.2, 2.4), tremolo=(.3, .7), rate=(.4, 1.6), tone=(.05, .4)), roles=ELECTRIC),
+    G("Bell Tines", (.6, .8, .8, .1, .8), "Wind Chime, Snow Globe, Icicle, Chandelier, Prism Keys, Dew Drop, Glass Bead, Spun Sugar",
+      ep(L(RHODES), (0, .3), bell=(.75, 1), ring=(1.2, 2.6), tone=(.5, 1), drive=(0, .1)), roles=ELECTRIC),
+    G("Barking Tines", (.3, .7, .4, .7, .5), "Terrier, Foxhound, Beagle, Mastiff, Lurcher, Collie, Whippet, Kelpie",
+      ep(L(RHODES, WURLITZER), (.7, 1), ring=(.6, 1.4), tone=(.4, .9), drive=(.3, .8)), roles=ELECTRIC),
+    G("Slow Suitcase", (.4, .8, .7, .1, 1), "Ferry, Gondola, Hammock, Porch Swing, Rocking Chair, Lullaby Boat, Carousel, Rowboat",
+      ep(L(RHODES), (.15, .5), ring=(1.4, 2.8), tremolo=(.6, 1), rate=(.3, 1.4)), roles=ELECTRIC),
+    G("Dub Reed", (.1, .6, .2, .5, 1), "Versioned, Rubadub, Riddim, Echo Chamber, Sound System, Steppa, Dub Siren, Selector",
+      ep(L(WURLITZER, RHODES), (.3, .8), bell=(0, .4), ring=(.3, .7), tremolo=(0, .2), tone=(.15, .6), drive=(.2, .6)), roles=ELECTRIC),
+    G("Contrail Keys", (.6, 1, .7, .1, .9), "Contrail, Vapour, Horizon Keys, Skyline, Jetstream, Cirrus Keys, Meridian, Afterburn",
+      ep(L(RHODES), (.05, .4), bell=(.4, .8), ring=(2, 3), tremolo=(.2, .6), rate=(1, 3), tone=(.35, .85), drive=(0, .15)), roles=ELECTRIC),
+]
+
 # ================================================================= the strings
 MORE["strings"] = [
     G("Disco Section", (.6, .4, 1, .2, .4), "Disco Bow, Philly Strings, Falling Strings, Ballroom Strings, Mirrorball, Roller Rink, Sequin Bow, Platform",

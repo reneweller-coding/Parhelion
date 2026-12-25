@@ -122,8 +122,9 @@ int Harmony::pc( int bar, int i ) const
 
 void drawKey( const StyleProfile &prof, Rng &r, int &key, int &scale )
 {
-    // Tonics weighted towards D .. A (Dok. 4), A and F the workhorses.
-    static const float Tonic[12] = { 0.6f, 0.6f, 1.0f, 0.9f, 1.0f, 1.4f, 1.0f, 1.0f, 0.9f, 1.4f, 0.8f, 0.6f };
+    // Tonics weighted towards D .. A (Dok. 4), A and F the workhorses -- only a little (26.12.2026, 0.6 .. 1.4 before): over
+    // 1500 annotated dance tracks lie nearly even on the twelve (Faraldo, Gomez, Jorda and Herrera 2016).
+    static const float Tonic[12] = { 0.85f, 0.85f, 1.0f, 0.95f, 1.0f, 1.2f, 1.0f, 1.0f, 0.95f, 1.2f, 0.9f, 0.85f };
     key = drawWeighted( Tonic, 12, r.uniform() );
     if ( r.uniform() >= prof.m_minor )
     {
@@ -253,7 +254,37 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
                                                 : chordOn( scale, major ? turn.m_major : turn.m_minor );
         auto        loop = [&]( int at ) { return chordOn( scale, degreeOf( h.m_progression, at ) ).m_degree; };
         const bool  twice = other.m_degree == loop( step + 1 ) || other.m_degree == loop( step + 3 );
-        for ( size_t si = md; si < plan.m_sections.size() && !twice; ++si )
+        // The answer instead of the turn (AnswerE): at least three of its four chords differ from the loop's in their
+        // place, it neither opens nor closes on the chord the loop closes or opens on, and no chord follows itself.
+        Rng a;
+        a.seed( mixSeed( seed, 0x414E5357ull ) );   // "ANSW"
+        std::array<Chord, 4> answer{};
+        if ( a.uniform() < prof.m_answer )
+        {
+            const float way = a.uniform();
+            for ( int k = 0; k < 16 && h.m_answer == 0; ++k )
+            {
+                const AnswerE kind =
+                    k == 0 && way < 0.35f ? AnswerE::ROTATE : ( way < 0.65f ? AnswerE::RETURN : AnswerE::OTHER );
+                const int q = drawWeighted( prof.m_progressions.data(), Progressions, a.uniform() );
+                for ( int i = 0; i < 4; ++i )
+                    answer[static_cast<size_t>( i )] =
+                        kind == AnswerE::ROTATE ? chordOn( scale, degreeOf( h.m_progression, i < 3 ? i + 1 : 1 ) )
+                        : kind == AnswerE::RETURN && i >= 2
+                            ? chordOn( scale, degreeOf( h.m_progression, i - 2 ) )
+                            : chordOn( scale, degreeOf( q, kind == AnswerE::RETURN ? i + 1 : i ) );
+                int  same = 0;
+                bool fits = answer[0].m_degree != loop( 3 ) && answer[3].m_degree != loop( 0 );
+                for ( int i = 0; i < 4; ++i )
+                {
+                    same += answer[static_cast<size_t>( i )].m_degree == loop( i );
+                    fits = fits && ( i == 0 || answer[static_cast<size_t>( i )].m_degree !=
+                                                   answer[static_cast<size_t>( i - 1 )].m_degree );
+                }
+                if ( fits && same <= 1 ) h.m_answer = static_cast<int>( kind );
+            }
+        }
+        for ( size_t si = md; si < plan.m_sections.size() && ( !twice || h.m_answer != 0 ); ++si )
         {
             const Section &s = plan.m_sections[si];
             if ( s.m_kind == SectionKindE::BREAKDOWN || s.m_kind == SectionKindE::BREAK ) continue;
@@ -262,6 +293,12 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
             {
                 const int unit = b / per;
                 if ( start + b < from || ( unit / shape.m_units ) % 2 == 0 ) continue;
+                if ( h.m_answer != 0 )
+                {
+                    h.m_bars[static_cast<size_t>( start + b )] = answer[static_cast<size_t>( shape.m_step[unit % 8] )];
+                    if ( h.m_turnBar < 0 ) h.m_turnBar = start + b;
+                    continue;
+                }
                 if ( ( shape.m_units == 4 ? unit % 4 : shape.m_step[unit % 8] ) != step ) continue;
                 h.m_bars[static_cast<size_t>( start + b )] = other;
                 if ( h.m_turnBar < 0 ) h.m_turnBar = start + b;

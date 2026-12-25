@@ -20,6 +20,8 @@
  "Core/include/@/Fft.h": "7f0e84d81964964041d7816acdfe77ec02b9ae3b0fb66207235e773367c5b7fc",
  "Core/include/@/compose/GestureEngine.h": "6411c0bc1db90fb0ddc234969c90e37a65d5b0263c24b315c5a13b65a181bcb8",
  "Core/src/compose/GestureEngine.cpp": "f8912d45fcabf02414bff2af2bdc2ae68a2221518398718bdcd4eab9955a2236",
+ "Core/include/@/synth/EPiano.h": "3c1f430fa594da7ab94f2f7a5d427a71cf6e73cbcfd7a3e96bdaf1c12deee10d",
+ "Core/src/synth/EPiano.cpp": "b12074e139976a19f35ce02d50dc4a4c084c69ae7b93ef218660c91e1f9ec33e",
  "Core/include/@/Halfband.h": "7cb77f6892d930ebc43cc03956f7a76d3eafad2a28d610405bef400cce20e4dc",
  "Core/src/Halfband.cpp": "f68f0bab01d6d8e64580cbe98dc9a2c00500d926a974b262bfc2dd4ef317f79e",
  "Core/include/@/fx/Image.h": "b8fa7100217fbdc8bcd4f35e75d80de3a7776a5e718634fa6f556e076aefd1a3",
@@ -74,5 +76,5 @@
  "Tools/renderapp/RenderKit.cpp": "17c7781d650390f1eb8bb9846241c30e63f9698d314dbc91197f163fed1ef72b",
  "Tools/renderapp/RenderWindow.h": "b05ff16de6558574be2e74adf2aefe9b61c90a08b2d9c253724156769f9ed510",
  "Tools/renderapp/RenderWindow.cpp": "effdde47172db4f1331ec485583ee7c4f1868d5e147791a3785c328bcfb55d91",
- "Tools/family/sync_shared.py": "2f6c4ea823bfd96813a3dcb0b79e7dc4e8f3dc40b745e2407d3a728c4071f7bb"
+ "Tools/family/sync_shared.py": "e31753e6b541d66f6035b0b51b54e0e40ca9340d3052b64ca9df69e83fb4f86a"
 }

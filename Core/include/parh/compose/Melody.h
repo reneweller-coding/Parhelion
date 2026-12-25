@@ -103,6 +103,22 @@ void writePluck( const MelodyContext &c, uint64_t seed );
  */
 void writeStab( const MelodyContext &c, uint64_t seed );
 /**
+ * @brief The cue (26.12.2026): in half of the longer silences before a drop the tune picks itself up alone, two or three
+ *        steps of the scale on the last beat into its first note. Smith (2021) finds a build's end made of the two: the
+ *        break, in which everything drops out, and the cue, a short upbeat that says when it comes back.
+ * @param[in] c     the melody's context, the lead written
+ * @param[in] seed  the stream's seed
+ */
+void writeCue( const MelodyContext &c, uint64_t seed );
+/**
+ * @brief The electric piano's chords (26.12.2026, Deep and now and then Progressive): held or broken in the breaks, short
+ *        and off the beat in every other sixteen bars of the grooves and drops, where no stab plays. Only the harmony's
+ *        own tones, led from one chord to the next by the smallest way; marked as accompaniment (NoteEvent::m_voice).
+ * @param[in] c     the melody's context
+ * @param[in] seed  the stream's seed
+ */
+void writeElectricPiano( const MelodyContext &c, uint64_t seed );
+/**
  * @brief The 303 (Dok. 5): a bar of sixteen steps, the onsets and pitches from the acid corpus (the first step the
  *        chord's root), accents and slides by the rules; two steps drawn again every four bars; the line moves with the
  *        chord's root. @p seed: the stream `acid`.

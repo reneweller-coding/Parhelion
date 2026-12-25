@@ -62,6 +62,7 @@ void Deck::prepare( const ParamStore *params, double sampleRate, int index )
     m_midDuck.prepare( sampleRate );
     m_retDuck.prepare( sampleRate );
     m_piano.prepare( sampleRate );
+    m_epiano.prepare( sampleRate );
     m_pianoDuck.prepare( sampleRate );
     m_strings.prepare( sampleRate, 0x5354524Eull + static_cast<uint64_t>( index ) );   // "STRN"
     m_choir.prepare( sampleRate, 0x43484F49ull + static_cast<uint64_t>( index ) );     // "CHOI"
@@ -241,14 +242,16 @@ void Deck::load( const Score &score )
         spec.m_impedance = value( piano::IMPEDANCE );
         spec.m_stretch = value( piano::STRETCH );
         spec.m_condition = value( piano::CONDITION );
-        bool uses = false;
+        // (The electric pianos need no design.)
+        const bool electric = std::lround( value( piano::INSTRUMENT ) ) >= piano::FirstElectric;
+        bool       uses = false;
         for ( const NoteEvent &note : m_score.m_notes )
             if ( note.m_part == PartE::PIANO )
             {
                 uses = true;
                 break;
             }
-        if ( uses ) m_piano.setSpec( spec );
+        if ( uses && !electric ) m_piano.setSpec( spec );
     }
     // Where it plays: around its notes, merged.
     const int64_t lead = static_cast<int64_t>( LeadSeconds * m_sampleRate ),
@@ -309,6 +312,8 @@ void Deck::seek( int64_t sample )
     m_bass.reset();
     m_acid.reset();
     m_piano.reset();
+    m_epiano.prepare( m_sampleRate );
+    for ( Svf &f : m_epianoCut ) f.reset();
     m_strings.reset();
     m_choir.reset();
     m_brass.reset();
@@ -610,6 +615,22 @@ void Deck::updateCell( int64_t sample )
     };
     voice( ModuleE::PIANO, m_piano, m_pianoSends, m_pianoDuck, piano::ROOM_SEND, piano::PLATE_SEND, piano::HALL_SEND,
            piano::DUCK );
+    {
+        // The electric pianos (26.12.2026) stand in the piano's place: its strip, its sends, its keys.
+        const int which = static_cast<int>( std::lround( v[piano::INSTRUMENT] ) ) - piano::FirstElectric;
+        m_electric = which >= 0;
+        if ( m_electric )
+        {
+            constexpr float MakeUpDb = -4.0f;   // beside the acoustic ones at the same knob
+            const float     ep[epiano::COUNT] = {
+                static_cast<float>( which ), v[piano::BARK],      v[piano::BELL], v[piano::RING],
+                v[piano::TREMOLO],           v[piano::TREM_RATE], v[piano::TONE], v[piano::DRIVE]
+            };
+            m_epiano.update( ep );
+            m_epianoGain = dbToGain( v[piano::LEVEL] + MakeUpDb );
+            for ( Svf &f : m_epianoCut ) f.setQ( v[piano::LOW_CUT], 0.7071f, static_cast<float>( m_sampleRate ) );
+        }
+    }
     voice( ModuleE::STRINGS, m_strings, m_orchSends[0], m_orchDuck[0], strings::ROOM_SEND, strings::PLATE_SEND,
            strings::HALL_SEND, strings::DUCK );
     voice( ModuleE::CHOIR, m_choir, m_orchSends[1], m_orchDuck[1], choir::ROOM_SEND, choir::PLATE_SEND,
@@ -918,9 +939,17 @@ void Deck::dispatchPlayed( const Ev &e )
         if ( e.m_on == 0 )
         {
             m_piano.noteOff( e.m_pitch );
+            m_epiano.noteOff( e.m_pitch );
             return;
         }
         if ( muted( perform::MUTE_LEAD ) ) return;
+        if ( m_electric )
+        {
+            constexpr int64_t Held = int64_t{ 1 } << 40;   // (its end is the note's off)
+            m_epiano.noteOn( 440.0 * std::exp2( ( e.m_pitch - 69 ) / 12.0 ), e.m_velocity, Held,
+                             0x45504Eull + static_cast<uint64_t>( e.m_id ), e.m_pitch );
+            return;
+        }
         m_piano.noteOn( e.m_pitch, e.m_velocity, e.m_late );
         return;
     case PartE::ACID:
@@ -998,6 +1027,19 @@ void Deck::render( int64_t sample, float *L, float *R, int n, float *const *stem
     {
         PARH_PROF( PIANO );
         m_piano.process( m_pianoL.data(), m_pianoR.data(), n );
+        if ( m_epiano.active() )
+        {
+            float l[Raster] = {}, r[Raster] = {};
+            m_epiano.render( l, r, n );
+            for ( int i = 0; i < n; ++i )
+            {
+                float lp, bp, hpL, hpR;
+                m_epianoCut[0].tick( l[i], lp, bp, hpL );
+                m_epianoCut[1].tick( r[i], lp, bp, hpR );
+                m_pianoL[static_cast<size_t>( i )] += hpL * m_epianoGain;
+                m_pianoR[static_cast<size_t>( i )] += hpR * m_epianoGain;
+            }
+        }
     }
     {
         PARH_PROF( STRINGS );

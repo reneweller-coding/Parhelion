@@ -172,7 +172,7 @@ breaks and the Perform page's throw send into.
 
 Every synth has 1024 to 2176 factory presets: the kick, the sub, the kit (by role), the bass, the 303, each of the six voices
 of the supersaw synthesiser (lead, counter, pluck, arp, pad, stab), the piano, the strings, the choir, the brass, the
-timpani, the effects and the grain cloud -- 18 banks, 31 360 sounds. Each bank has sixteen to thirty-four groups -- "Anthem Supersaw",
+timpani, the effects and the grain cloud -- 18 banks, 31 872 sounds. Each bank has sixteen to thirty-four groups -- "Anthem Supersaw",
 "Classic 303", "Gated Pad", "Concert Grand" -- and each group sixty-four presets on an eight by eight grid: the
 rows an adjective from dark to bright, the columns a noun of the group's own, so the name tells where on the grid a
 sound lies. A preset is the sound with its modulation, not the mix: levels, sends, the pump and the notes stay where
@@ -296,6 +296,10 @@ chord change.
 
 The grain cloud hears the pad, the pluck and the piano and scatters them in grains into the plate -- Deep's haze and
 Dream House's breath.
+
+Two more instruments of the same page are electric: a Rhodes and a Wurlitzer (Instrument), whose tines and reeds have
+their own knobs under "Rhodes and Wurlitzer" -- Bark for the pickup's growl under a hard stroke, Bell, Ring, Tone, Drive
+and the tremolo. The composer uses them for soft chords in Deep and now and then in Progressive.
 
 == Orchestra | strings choir brass timpani | 11 ==
 

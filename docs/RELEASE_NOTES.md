@@ -13,6 +13,13 @@ among the rhythms trance really uses.
 with the kick rolling over its last two bars, with a sweep and no drums at all, with a riff that spins in ever shorter
 circles, or after a false arrival: one kick and one crash where everybody expects the drop, and then the real build.
 
+**A Rhodes and a Wurlitzer** (26.12.2026). Two electric pianos in the piano's place, with 512 presets of their own: about four in
+ten Deep tracks now have one, held in the breakdowns and off the beat in the grooves, and now and then a Progressive one.
+
+**Loops that answer** (26.12.2026). After the research on what listeners like in uplifting trance (Agres, Herremans, Bigo and
+Conklin 2017), many tracks now answer their four chords with other ones from the main drop on. In some of the silences before
+a drop the lead picks itself up alone, two or three notes into its first one. Keys are spread more evenly over the twelve tones.
+
 **Two thirds more sounds** (25.12.2026). 202 new groups in seventeen of the eighteen banks, 31 360 presets where there were
 18 432: organs, reeds, bells, vowels and growls from twelve new drawn wavetables, plucks from a low pass gate, slide and
 radio leads, phased and flanged pads, tremolo and felt basses, Siberian and hands-on 303s, upright and damped pianos,

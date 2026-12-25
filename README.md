@@ -82,7 +82,7 @@ track's own score cues (the bars, the sections, the drops). `Tools/demo/make_dem
   glottal source and formants, brass from lips on a bore, timpani from a membrane's modes under a felt mallet.
 * **Modulation on every melodic voice:** a mod envelope, four LFOs (free or synced) and an eight-slot matrix, onto the
   targets its model has -- the bow's pressure, the choir's vowel, the brass's breath, the hammer's hardness.
-* **Eighteen factory banks with 31,360 presets** in 490 groups; the composer picks one per synth and track by the style, and the
+* **Eighteen factory banks with 31,872 presets** in 498 groups; the composer picks one per synth and track by the style, and the
   choice travels with the track as a program change.
 * **The mix:** the ghost kick on every quarter drives every duck -- the pump, the same curve on every bus --, three
   rooms (room, plate, hall), a DJ mixer with isolators, a master with a resonance suppressor, a clipper at four times

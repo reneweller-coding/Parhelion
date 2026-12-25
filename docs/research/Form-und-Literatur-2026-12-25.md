@@ -58,8 +58,25 @@ die Ausnahme und der Höhepunkt, nicht der Grundzustand.
 
 Fest geprüft: `testForm` und das ctest `formcheck` (Tools/formcheck.py), mit Grenzen um die gemessenen Werte.
 
+## Nachtrag: die Literaturliste des Nutzers (26.12.2026)
+
+| Quelle | Befund | Parhelion |
+|---|---|---|
+| Agres, Herremans, Bigo, Conklin 2017 (ganz gelesen): 100 Uplifting-Schleifen; 20 Hörer bewerten 14 Muster aus acht Akkorden zu je zwei Takten | Vorn liegen Muster, die die ersten vier Akkorde genau wiederholen oder ganz anders beantworten (ABCD-BCDB 4,38 von 7, AABB-AABB und ABCD-EFAB 4,33, ABCD-ABCD 4,29, ABCD-EFGH 4,28); hinten die, deren zweite Hälfte weniger Akkorde hat als die erste (AABB-BBAA 3,45, AABB-AAAA 3,53). Mehr verschiedene Akkorde in der zweiten Hälfte gefallen besser, Überraschung nur in Maßen. Dur oder Moll macht keinen Unterschied | **neu:** die Antwort der Schleife (`AnswerE`, Harmony.h) mit BCDB, EFAB und EFGH; vorher gab es nur die Schleife selbst und eine mit einem anderen Akkord. Die schwachen Muster kommen nicht vor |
+| Conklin und Bigo 2015 (Kurzfassung gelesen, zwei Seiten): Trance aus der Verwandlung einer Vorlage | Das Muster der Akkorde bleibt, die Akkorde kommen aus einem statistischen Modell, die Stimmen bleiben nah an der Vorlage | entspricht dem, was schon da ist: das Muster (`LoopShapeE`) steht fest, die Akkorde ziehen aus gewichteten Folgen, `voicePad` führt die Stimmen auf dem kürzesten Weg |
+| Faraldo, Gómez, Jordà, Herrera 2016 (gelesen): Tonarten von 925 und 604 Tracks | Moll 90,6 und 84,8 %; die zwölf Grundtöne liegen fast gleich verteilt; der Leitton ist selten, Äolisch und Phrygisch herrschen vor, Modulation gibt es kaum | **geändert:** die Grundtöne nur noch 0,85 bis 1,2 gewichtet (vorher 0,6 bis 1,4). Moll in jedem Stil 85 % (vorher Dream House 80, Deep 75, Acid 70); den Leitton hat nur das harmonische Moll |
+| Schreiber und Müller 2018 (nur die Zusammenfassung; die PDF ließ sich im Browser nicht auslesen) | Hörer tippen dasselbe Stück verschieden schnell, oft um den Faktor zwei | nichts zu ändern: das Tempo steht in der Partitur, geschätzt wird es nicht |
+| Smith 2021 (gelesen): stetige Verläufe in EDM | Vier Aufgaben: schmücken (anschwellendes Tremolo), führen (Riser über acht Takte, Downlifter am Anfang des Teils), verwirren (Breakdowns, in denen der Puls verschwimmt), täuschen (Riser ohne Drop). Ein Aufbau endet in einer Pause und einem **Stichwort**, einem kurzen Auftakt | **neu:** das Stichwort (`writeCue`). Riser, Wirbel und die falsche Ankunft (`ApproachE::TRICK`) gab es schon. **Offen:** das verwirrende Tremolo im Breakdown und der Akkord, der über den letzten Aufbau hinauf gleitet |
+
+Die Antwort steht in 45 % der Uplifting-Tracks, 25 % in Progressive und Dream House, 15 % in Deep, soweit eine passt (gezählt:
+64 von 200 in Uplifting); erst ab dem Hauptdrop, wenn die Schleife gelernt ist. Diese Anteile sind ein Urteil. Die Reibung blieb
+im Median zwischen 0,0 und 0,5 % (`harmonycheck`).
+
 ## Quellen
 
+- Conklin und Bigo 2015: https://www.ehu.eus/cs-ikerbasque/conklin/papers/mml15b.pdf
+- Faraldo, Gómez, Jordà, Herrera 2016: https://repositori.upf.edu/items/7ed52987-edb2-48a6-90e6-674a34a54ed0
+- Schreiber und Müller 2018: https://ismir2018.ircam.fr/doc/pdfs/220_Paper.pdf
 - Raveform: https://transactions.ismir.net/articles/10.5334/tismir.288
 - EDMFormer: https://arxiv.org/abs/2603.08759
 - EDM-CUE: https://arxiv.org/html/2407.06823v1

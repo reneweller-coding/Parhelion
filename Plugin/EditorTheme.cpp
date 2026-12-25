@@ -137,6 +137,7 @@ const std::vector<GroupSpec> &layoutOf( parh::ModuleE m )
           F::SOURCE,
           { "~instrument", "*hardness", "strike", "unison", "inharm", "impedance", "stretch", "condition" } },
         { "Playing", F::ENVELOPE, { "*level", "pedal", "sympathetic", "phantom", "damper_noise", "mechanics" } },
+        { "Rhodes and Wurlitzer", F::FILTER, { "*bark", "bell", "ring", "tone", "drive", "tremolo", "trem_rate" } },
         { "Out", F::SPACE, { "width", "low_cut", "duck", "room_send", "plate_send", "hall_send" } },
     } );
     static const std::vector<GroupSpec> strings = withMod( {

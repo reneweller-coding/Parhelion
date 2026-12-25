@@ -277,6 +277,8 @@ BalanceDbT corrections( const Engine &e, const BalanceDbT &found, float windowDb
     int               role[BalLanes] = {};
     for ( int l = 0; l < BalLanes; ++l )
         role[l] = static_cast<int>( std::lround( e.deck( 0 ).played( ps.id( ModuleE::PERC, l, perc::ROLE ) ) ) );
+    const int keys =
+        static_cast<int>( std::lround( e.deck( 0 ).played( ps.id( ModuleE::PIANO, 0, piano::INSTRUMENT ) ) ) );
     auto hatLike = []( int r )
     {
         const PercRoleE pr = static_cast<PercRoleE>( r );
@@ -301,7 +303,7 @@ BalanceDbT corrections( const Engine &e, const BalanceDbT &found, float windowDb
         const float f = found[static_cast<size_t>( p )];
         if ( std::isnan( f ) || p == static_cast<int>( BalPartE::ROOM ) ) continue;
         float lo, hi;
-        balanceWindow( p, p < BalLanes ? role[p] : -1, lo, hi );
+        balanceWindow( p, p < BalLanes ? role[p] : ( p == static_cast<int>( BalPartE::PIANO ) ? keys : -1 ), lo, hi );
         lo -= lower[p];
         hi -= lower[p];
         if ( p > static_cast<int>( BalPartE::BASS ) && p != static_cast<int>( BalPartE::FX ) )
@@ -517,9 +519,10 @@ void balanceWindow( int part, int role, float &lo, float &hi )
     // The piano by its loudest sample reads its hammer: after the voicing against Pianoteq (Phase 8; the knock, the
     // harder felt) its attack stands far over its body, which at -9 .. -3 sat 20 dB under the mix in Dream House, whose
     // melody it carries (and the low mids, 150 .. 400 Hz, under the references' corridor).
+    // An electric one accompanies: its chords beside the stab's (26.12.2026).
     case BalPartE::PIANO:
-        lo = -5.0f;
-        hi = -1.0f;
+        lo = role >= piano::FirstElectric ? -13.0f : -5.0f;
+        hi = role >= piano::FirstElectric ? -8.0f : -1.0f;
         return;
     case BalPartE::STRINGS:
         lo = -16.0f;

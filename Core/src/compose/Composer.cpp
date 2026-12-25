@@ -843,9 +843,16 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     }
     writePluck( mc, stream( "pluck" ) );
     writeStab( mc, mixSeed( stream( "pluck" ), 0x535441ull ) );   // "STA"
+    // The electric piano (26.12.2026), on a stream of its own: the others play what they played without it.
+    Rng er;
+    er.seed( mixSeed( stream( "pluck" ), 0x455049ull ) );   // "EPI"
+    const bool electric = !mc.m_piano && er.uniform() < prof.m_epiano;
+    if ( electric ) writeElectricPiano( mc, mixSeed( stream( "pluck" ), 0x455043ull ) );   // "EPC"
     writeArp( mc, stream( "arp" ), prof.m_bpmHigh < 125.0f );
     writeLead( mc, stream( "motif" ), stream( "lead" ) );
     writeCounter( mc, mixSeed( stream( "lead" ), 0x434F55ull ) );   // "COU"
+    if ( prof.m_barsPerChord < 16 )
+        writeCue( mc, mixSeed( stream( "lead" ), 0x435545ull ) );   // "CUE" (Acid's 303 has none)
     // The piano's left hand (Phase 8, Dream House: the motif alone left 150 .. 400 Hz under the references' corridor on
     // every track): where the piano plays its motif (the lead's cell on), the chord's root and fifth held in the tenor,
     // C3 .. B3, struck again with every chord and every four bars, softer than the melody. Written after the counter,
@@ -1087,7 +1094,9 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         for ( int l = 0; l < PercLanes; ++l ) picks.push_back( { ModuleE::PERC, l } );
         for ( const Pick &k : picks )
         {
-            const int role = k.m_m == ModuleE::PERC ? p.getInt( p.id( ModuleE::PERC, k.m_instance, perc::ROLE ) ) : -1;
+            const int role = k.m_m == ModuleE::PERC    ? p.getInt( p.id( ModuleE::PERC, k.m_instance, perc::ROLE ) )
+                             : k.m_m == ModuleE::PIANO ? ( electric ? 1 : 0 )   // (bank_more.py: the electric groups)
+                                                       : -1;
             const int index = pickPreset( k.m_m, k.m_instance, prof.m_mix.data(), role, ps,
                                           req.m_prefs );   // (drawn either way: the stream stays put)
             if ( !pickSounds || index < 0 ) continue;
@@ -1101,6 +1110,8 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     }
 
     // The track's own settings (knob sets at its start): the pump's depths, the gate, the hall.
+    if ( electric && !pickSounds )
+        knob( p.id( ModuleE::PIANO, 0, piano::INSTRUMENT ), static_cast<float>( piano::FirstElectric ) );
     if ( mc.m_piano )
     {
         // The piano (PLAN 5.8): Dok. 5's slightly dull piano most often, an upright or the grand otherwise; the pedal

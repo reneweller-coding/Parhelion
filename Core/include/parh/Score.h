@@ -134,7 +134,9 @@ struct NoteEvent
     int     m_shift = 0;            ///< a kit hit's pitch shift in semitones
     bool    m_accent = false;       ///< the 303's accent (Synth.h)
     bool    m_slide = false;        ///< slides into the next note (Synth.h)
-    uint8_t m_voice = 0;   ///< 0 the part's line; 1 an accompaniment under it (the piano's left hand), not its melody
+    uint8_t m_voice =
+        0;   ///< 0 the part's line; 1 an accompaniment under it (the piano's left hand), not its melody; 2 the
+             ///< cue: the pickup in the silence before a drop (Melody.h, writeCue)
 };
 
 /** @brief How a curve moves between its two values. */

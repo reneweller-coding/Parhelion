@@ -42,10 +42,10 @@ def knob(k):
     return f"{{ {cstr(key)}, {float(lo)!r}f, {float(hi)!r}f, {ax}, nullptr }}"
 
 
-def group_code(g):
+def group_code(g, piano=False):
     assert len(g["nouns"]) == 8, g["name"]
     assert len(g["style"]) == 5, g["name"]
-    roles = 0
+    roles = 1 if piano and not g["roles"] else 0   # the piano's bank: bit 0 the acoustic groups, bit 1 the electric ones
     for r in g["roles"] or []:
         roles |= 1 << r
     knobs = ", ".join(knob(k) for k in g["knobs"])
@@ -67,7 +67,7 @@ def bank_code(b):
                 nm = a + " " + n
                 assert nm not in names, (b["label"], nm)
                 names.add(nm)
-    parts = ",\n".join(group_code(g) for g in groups)
+    parts = ",\n".join(group_code(g, b["label"] == "piano") for g in groups)
     return (f"    {{ {cstr(b['label'])}, ModuleE::{caps(b['module'])}, {b['instance']}, {{ {', '.join(cstr(a) for a in b['adj'])} }}, {{\n"
             + parts + "\n    } }")
 

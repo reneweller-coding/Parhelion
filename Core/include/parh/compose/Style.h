@@ -154,6 +154,7 @@ struct StyleProfile
     float                           m_home = 0.0f;      ///< chance the opening stays on the tonic up to the first break
     int                             m_barsPerChord = 1;        ///< in the drop
     float                           m_slow = 0.0f;             ///< chance the loop's chords last twice as long
+    float                           m_answer = 0.0f;   ///< chance the loop gets a second half of its own (26.12.2026)
     int                             m_barsPerChordBreak = 2;   ///< in the breakdown
     float                           m_keyChange = 0.0f;   ///< chance of a minor third up after the second breakdown
     // Groove (Dok. 3).
@@ -172,6 +173,7 @@ struct StyleProfile
     float     m_counter = 0.4f;               ///< the chance of a counter melody
     float     m_gate = 0.5f;                  ///< the chance of a trance gate on the pad
     float     m_orchestra = 0.0f;             ///< chance of the orchestra (Cinematic, PLAN 5.9)
+    float     m_epiano = 0.0f;                ///< the chance of an electric piano's chords (26.12.2026)
     float     m_hatsDb = 0.0f;                ///< the hats' level over the knob's (the air: Tools/calibrate.py)
     float     m_tiltDb = 0.0f;                ///< the master's tilt over the knob's (the air: Tools/calibrate.py)
     // Space and pump (Dok. 7, 10).

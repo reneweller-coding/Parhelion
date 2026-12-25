@@ -44,6 +44,20 @@ struct Chord
     int root() const { return m_tones[0]; }
 };
 
+/**
+ * @brief A second half of its own for the loop (26.12.2026). Agres, Herremans, Bigo and Conklin (2017) had twenty listeners
+ *        rate fourteen patterns of eight chords in uplifting trance: the liked ones repeat the first four chords as they are
+ *        or answer them with other ones (ABCD-BCDB, ABCD-EFAB, ABCD-EFGH, all above 4.2 of 7); a second half with fewer
+ *        chords than the first was liked least. Until now ours changed one chord of four (the turn).
+ */
+enum class AnswerE : int
+{
+    NONE = 0,   ///< the loop as it is, or its turn
+    ROTATE,     ///< ABCD-BCDB: the loop's own chords, begun at the second
+    RETURN,     ///< ABCD-EFAB: two new ones, then back into the loop
+    OTHER       ///< ABCD-EFGH: four new ones
+};
+
 /** @brief The harmony of a whole track. */
 struct Harmony
 {
@@ -54,6 +68,7 @@ struct Harmony
     std::vector<int>   m_shift;   ///< the key change in semitones from each bar on (0, or 3 after the Cinematic change)
     int                m_changeBar = -1;   ///< where the key changes (-1: never)
     int                m_turnBar = -1;     ///< from where every second pass of the loop takes the turn (-1: never)
+    int                m_answer = 0;       ///< the loop's second half from there on: 0 the turn (or none), else AnswerE
     int                m_shape = 0;        ///< LoopShapeE: how the loop's chords lie over its bars
     int                m_pass = 4;         ///< the bars of one pass of the loop
     int                m_unit = 1;         ///< the bars of one unit of it (a chord's, in the even shape)

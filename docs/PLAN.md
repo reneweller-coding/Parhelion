@@ -836,6 +836,22 @@ liegt mehr als 15 dB unter dem Median seines Synths.
   Breakdown). Bei der rollenden Kick dauert die Stille vor dem Drop höchstens zwei Schläge, sonst fiele ihr letzter Takt weg.
   `parh_render --plan` nennt die Wege ("into the drops"), `testForm` prüft, dass jeder vorkommt und spielt, was er heißt.
 
+  **Die Antwort der Schleife und das Stichwort (26.12.2026, nach Agres u. a. 2017 und Smith 2021).** Ab dem Hauptdrop bekam jeder
+  zweite Durchgang der Schleife höchstens einen anderen Akkord. Jetzt hat in einem Teil der Tracks (`m_answer`, eigener Strom
+  "ANSW") die zweite Hälfte eigene Akkorde: BCDB, EFAB oder EFGH (`AnswerE`). Und in der Hälfte der längeren Pausen vor einem
+  Drop spielt der Lead allein zwei oder drei Stufen in seinen ersten Ton hinein (`writeCue`, `NoteEvent::m_voice` 2). Die
+  Grundtöne sind gleichmäßiger verteilt (Faraldo u. a. 2016). Einzelheiten im Forschungsdokument, Prüfungen in `testComposer`
+  und `testHarmony`.
+
+  **Das E-Piano (26.12.2026).** Deep spielte das Piano nie. Jetzt sind Rhodes und Wurlitzer zwei weitere Instrumente des
+  Piano-Moduls (`piano.instrument`, `EPiano.h` aus Skybreak, geteilte Datei), mit eigenem Regler für Bark, Glocke, Nachklang,
+  Tremolo, Ton und Verzerrung; Streifen, Stem, Sends und Tasten sind die des Pianos. Acht Presetgruppen (512 Klänge), die der
+  Komponist nur für das E-Piano zieht (`m_roles` der Bank: Bit 0 akustisch, Bit 1 elektrisch), das akustische Piano zieht wie
+  bisher. `writeElectricPiano` schreibt es mit den Anteilen 0,5 in Deep und 0,2 in Progressive (gezählt: 9 und 4 von je 24 Tracks): gehalten oder
+  gebrochen in Break und Breakdown, kurz und neben dem Schlag in jeder zweiten Gruppe von sechzehn Takten der Grooves und
+  Drops, wo kein Stab spielt; nur Akkordtöne, als Begleitung markiert. Der Leveler stellt es zum Stab, nicht zum Lead.
+  Prüfung: `testElectricPiano`.
+
 *Mehr Klänge:* Die Gruppen werden nach dem Quadrat ihres Gewichts gezogen (vorher der dritten Potenz), die Helligkeit
 breiter, und Acid hat für Lead, Pad und Pluck mehr Gruppen zur Wahl.
 

@@ -55,6 +55,7 @@
 #include "parh/synth/Kit.h"
 #include "parh/synth/Brass.h"
 #include "parh/synth/Choir.h"
+#include "parh/synth/EPiano.h"
 #include "parh/synth/Piano.h"
 #include "parh/synth/Strings.h"
 #include "parh/synth/Timpani.h"
@@ -549,6 +550,10 @@ private:
     MidDuck    m_midDuck;                   ///< the pad's centre under the lead (master.mid_duck)
     Ducker     m_retDuck;                   ///< the returns' pump
     Piano      m_piano;                     ///< the physical piano (PLAN 5.8)
+    EPiano     m_epiano;                    ///< the electric pianos, in the piano's place (piano.instrument)
+    bool       m_electric = false;          ///< the piano part plays them
+    float      m_epianoGain = 1.0f;         ///< their level
+    Svf        m_epianoCut[2];              ///< their low cut, left and right
     Ducker     m_pianoDuck;                 ///< the piano's pump
     Sends      m_pianoSends;                ///< the piano's sends
     /// The orchestra (PLAN 5.9): four instruments, each with its duck and sends, in BalPart order from Strings.
