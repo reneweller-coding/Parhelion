@@ -20,6 +20,10 @@ ten Deep tracks now have one, held in the breakdowns and off the beat in the gro
 Conklin 2017), many tracks now answer their four chords with other ones from the main drop on. In some of the silences before
 a drop the lead picks itself up alone, two or three notes into its first one. Keys are spread more evenly over the twelve tones.
 
+**Leads and arpeggios an octave lower** (27.12.2026). The leads lay around C#5 to D#5, the arps at E5; now they lie around C#4
+and E4, where the leads and fast lines of transcribed trance lie. The counter voice comes down with them; the piano's tune
+stays. Their high passes went down with them.
+
 **Warmer pads** (26.12.2026). The pads sit an octave lower. They lay around E4, well over the pads of real trance, and the
 low mids of our tracks were thin beside the recordings'. Their high pass went down with them, from 200 to 100 Hz; below
 that the kick and the bass stay alone.

@@ -32,6 +32,15 @@
 namespace parh
 {
 
+/**
+ * @name The lines' register (27.12.2026: an octave lower than before)
+ * The lead lay at C#5 to D#5 on average, the arp at E5. In 1491 trance transcriptions the lead tracks lie at D#4 (quartiles
+ * F3 .. A4), the fast single lines over the bass at D#4 (G#3 .. A4).
+ * @{ */
+constexpr int LeadLowest = 52;   ///< the lead's tonic lies here or above (E3); the line reaches a third under it
+constexpr int ArpLowest = 52;    ///< the arp's root lies here or above
+/** @} */
+
 /** @brief What the melodic writers share: the plan, the harmony, the score to write into, a velocity scatter. */
 struct MelodyContext
 {

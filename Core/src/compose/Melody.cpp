@@ -299,8 +299,10 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
     const bool anthem = !c.m_piano && r.uniform() < c.m_anthemShare;
     const bool pent =
         f.m_pent || ( !c.m_piano && h.m_scale != static_cast<int>( ScaleE::IONIAN ) && r.uniform() < 0.4f );
-    // The register: the tonic from E4 (the piano's from C4) is index 7; the line from a third under it to a tenth over.
-    const int base = atOrAbove( f.m_tonicPc, c.m_piano ? 60 : 64 );
+    // The register: the tonic from E3 (the piano's from C4) is index 7; the line from a third under it to a tenth over.
+    // (27.12.2026: from E4 until then, C#5 to D#5 on average; the lead tracks of 1491 trance transcriptions lie at D#4.)
+    const int base = atOrAbove( f.m_tonicPc, c.m_piano ? 60 : LeadLowest );
+    const int ceilingAll = c.m_piano ? 96 : 84;             // no note of a version over it
     int       lo = 5, hi = anthem || c.m_piano ? 17 : 15;   // (narrowed around A once it is chosen)
     // The phrase (24.12.2026): the same four bars said twice, the second time closed -- A A' A A'' -- or with an answer in
     // its third quarter, A A' B A''. And how it closes: on the tonic, on the fifth, or open, on the last chord.
@@ -648,11 +650,11 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         ended.m_len.push_back( 6 );
         ended.m_steps.push_back( a.m_steps[0] );
     }
-    // The main drop's octave up only where the motifs stay under A6 up there (decided once, for the whole drop).
+    // The main drop's octave up only where the motifs stay under A5 up there (decided once, for the whole drop).
     int top = 0;
     for ( int s : a.m_steps ) top = std::max( top, stepPitch( s, base, f.m_scale ) );
     for ( int s : b.m_steps ) top = std::max( top, stepPitch( s, base, f.m_scale ) );
-    const bool mainUp = top + *std::max_element( h.m_shift.begin(), h.m_shift.end() ) + 12 <= 93;
+    const bool mainUp = top + *std::max_element( h.m_shift.begin(), h.m_shift.end() ) + 12 <= ceilingAll - 3;
 
     // What a version was fitted to -- which motif, the two bars' chords and degrees over the key they stand in -- and
     // the version (23.12.2026). The hook returns as it was wherever its chords return: until then every occurrence drew
@@ -708,7 +710,7 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
         const bool isB = !isC && answered && st == LayerStateE::ON && pos == 2;
         Motif      m = isC ? cNew : isB ? b : a;
         // The main drop's second half an octave up (Dok. 6: "Variation nach 16 Takten"); not the piano (PLAN 6.6). A
-        // variant drawn there stays under C7.
+        // variant drawn there stays under C6.
         int       oct = 0;
         const int sec = plan.sectionAt( bar );
         if ( mainUp && !c.m_piano && sec >= 0 && sec == plan.m_mainDrop )
@@ -716,7 +718,7 @@ void writeLeadOnce( const MelodyContext &c, uint64_t motifSeed, uint64_t leadSee
             const Section &s = plan.m_sections[static_cast<size_t>( sec )];
             if ( bar * 4.0 >= s.m_beat + s.m_length / 2.0 && s.m_length >= 128.0 ) oct = 12;
         }
-        const int ceiling = 96 - oct;
+        const int ceiling = ceilingAll - oct;
         if ( st == LayerStateE::ON && pos == 3 )
         {
             // A'': A's head (its tones that fit here), the rest walking to the cadence.
@@ -1007,6 +1009,8 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
     std::vector<NoteEvent> held;
     for ( const NoteEvent &n : c.m_score->m_notes )
         if ( ( n.m_part == PartE::LEAD || n.m_part == PartE::PIANO ) && n.m_length >= 0.95 ) held.push_back( n );
+    // Where its held answers start: G4 over the lead, G5 over the piano's tune (an octave over the line either way).
+    const int answerLow = c.m_piano ? 79 : LeadLowest + 15;
     // The chord tone at or under @p pitch at @p bar.
     auto toneUnder = [&]( int bar, int pitch )
     {
@@ -1024,7 +1028,7 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
             // In the lead's held tone, an octave over it: chord tones walking down in eighths, the last held.
             const int nb = std::min( static_cast<int>( n.m_beat / 4.0 ), plan.m_bars - 1 );
             int       top = n.m_pitch + 12;
-            while ( top > 88 ) top -= 12;
+            while ( top > answerLow + 9 ) top -= 12;
             const double room = n.m_length - 0.5;
             if ( room < 0.9 ) continue;
             const int count = room >= 1.4 ? 3 : 2;
@@ -1045,9 +1049,9 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
             // at the bar line (23.12.2026: it rang on over whatever chord came, a semitone off in a quarter of them).
             const int tone = r.uniform() < 0.6f ? 1 : 2;
             const int next = clampBar( h, bar + 1 );
-            int       pitch = atOrAbove( h.pc( bar, tone ), 79 );
+            int       pitch = atOrAbove( h.pc( bar, tone ), answerLow );
             if ( !chordHas( h, next, pitch ) && chordHas( h, next, h.pc( bar, 3 - tone ) ) )
-                pitch = atOrAbove( h.pc( bar, 3 - tone ), 79 );
+                pitch = atOrAbove( h.pc( bar, 3 - tone ), answerLow );
             c.note( 4.0 * bar + 2.0, chordHas( h, next, pitch ) ? 5.5 : 1.95, PartE::COUNTER, pitch, 0.7f );
         }
     }
@@ -1076,10 +1080,10 @@ void writeArp( const MelodyContext &c, uint64_t seed, bool slow )
     {
         if ( plan.at( bar, LayerE::ARP ) == LayerStateE::OFF ) continue;
         const Form      &form = bar >= main ? other : first;
-        const int        root = atOrAbove( h.pc( bar, 0 ), 64 );
+        const int        root = atOrAbove( h.pc( bar, 0 ), ArpLowest );
         const int        third = atOrAbove( h.pc( bar, 1 ), root );
         const int        fifth = atOrAbove( h.pc( bar, 2 ), third );
-        const int        low = fifth - 12 >= 60 ? fifth - 12 : fifth;
+        const int        low = fifth - 12 >= ArpLowest - 4 ? fifth - 12 : fifth;
         std::vector<int> seq = { root, third, fifth, root + 12 };
         switch ( form.m_mode )
         {

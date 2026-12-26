@@ -1036,6 +1036,12 @@ ganze Oktave. Anteil der Tiefmitten (150 bis 400 Hz) und der Mitten (400 bis 200
 | Dream House | 0,121 / 0,121 | 0,160 / 0,138 | 0,177 | 0,190 / 0,129 | 0,143 / 0,105 | 0,098 |
 | Deep | 0,165 / 0,108 | 0,176 / 0,185 | 0,267 | 0,232 / 0,253 | 0,201 / 0,213 | 0,126 |
 
+**Lead, Arp und Gegenstimme (27.12.2026).** Auf Wunsch des Nutzers eine Oktave tiefer (`LeadLowest`, `ArpLowest` in
+`compose/Melody.h`): der Lead im Mittel C#4 statt C#5 bis D#5, der Arp E4 statt E5; die Gegenstimme folgt dem Lead eine
+Oktave darüber, das Klavier bleibt. In 1491 Trance-Transkriptionen liegen 666 Lead-Spuren bei D#4 (F3 bis A4), schnelle
+einstimmige Linien über dem Bass (Auszug von 400 Dateien) bei D#4 (G#3 bis A4). Hochpässe: Lead 125 statt 250 Hz, Arp 150
+statt 300, Gegenstimme 200 statt 400.
+
 **Rhythmisierte Akkorde.** Kurze Noten in einem 8- oder 16-Step-Muster, das sich wiederholt, vorhersehbare Intervalle mit
 ein bis zwei Überraschungsnoten; der Pluck spielt oft nur Grundton und Quinte oder gebrochene Dreiklänge.
 

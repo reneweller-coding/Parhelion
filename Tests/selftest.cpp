@@ -1321,7 +1321,9 @@ void testMelody()
                      scale == static_cast<int>( ScaleE::MINOR_PENTATONIC ) )
                     ok = ok || inScale( static_cast<int>( ScaleE::AEOLIAN ), rel );
                 if ( !ok ) ++offScale;
-                if ( e.m_pitch < 52 || e.m_pitch > 96 ) ++register_;
+                if ( e.m_pitch < ( e.m_part == PartE::PIANO ? 52 : 47 ) ||
+                     e.m_pitch > ( e.m_part == PartE::PIANO ? 96 : 84 ) )
+                    ++register_;
                 top[static_cast<size_t>( std::llround( e.m_beat * 4.0 ) )] =
                     std::max( top[static_cast<size_t>( std::llround( e.m_beat * 4.0 ) )], e.m_pitch );
             }
