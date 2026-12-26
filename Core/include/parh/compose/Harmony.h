@@ -130,8 +130,12 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
  * @return the MIDI note
  */
 int atOrAbove( int pc, int floor );
+/// E2: the pad's lowest note (26.12.2026). E3 until then, after the producers' rule of the research document (pads from
+/// 200 Hz); the pads lay at E4 on average, those of the trance MIDI packs at A#3 to B3 (docs/PLAN.md 2.5).
+constexpr int PadFloor = 40;
+constexpr int OrchestraFloor = 52;   ///< E3: the lowest note of the strings' and the choir's chords
 /**
- * @brief The pad's four voices over the chord of @p bar: the third or the fifth at the bottom from about E3 (Dok. 4:
+ * @brief The pad's four voices over the chord of @p bar: the third or the fifth at the bottom from about E2 (Dok. 4:
  *        "tiefste Stimme Terz oder Quinte, nicht der Grundton"), the smallest movement from @p prev.
  * @param[in] h      the harmony
  * @param[in] bar    the bar
@@ -140,6 +144,7 @@ int atOrAbove( int pc, int floor );
  * @param[in] floor  the lowest note
  * @return the four voices
  */
-std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4> &prev, bool first, int floor = 52 );
+std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4> &prev, bool first,
+                             int floor = PadFloor );
 
 }   // namespace parh

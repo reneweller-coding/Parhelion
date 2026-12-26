@@ -723,7 +723,7 @@ void testPlanner()
 
 /**
  * The harmony (Harmony.h): the two bars before every drop on VII (in major V), the drop's first bar on the tonic chord,
- * every chord tone in the chord's scale, the pad's lowest voice never the chord's root and never under A3.
+ * every chord tone in the chord's scale, the pad's lowest voice never the chord's root and never under E2.
  */
 void testHarmony()
 {
@@ -754,7 +754,7 @@ void testHarmony()
                      h.m_bars[static_cast<size_t>( d )].m_degree != 0 )
                     ++resolveBad;
             }
-            std::array<int, 4> prev{ 60, 64, 67, 72 };
+            std::array<int, 4> prev{ 48, 52, 55, 60 };
             for ( int bar = 0; bar < plan.m_bars; ++bar )
             {
                 for ( int t = 0; t < 3; ++t )
@@ -769,8 +769,8 @@ void testHarmony()
                 }
                 const std::array<int, 4> v = voicePad( h, bar, prev, bar == 0 );
                 prev = v;
-                if ( v[0] < 52 || ( ( v[0] - h.m_key - h.m_shift[static_cast<size_t>( bar )] ) % 12 + 12 ) % 12 ==
-                                      ( ( h.m_bars[static_cast<size_t>( bar )].m_tones[0] ) % 12 + 12 ) % 12 )
+                if ( v[0] < PadFloor || ( ( v[0] - h.m_key - h.m_shift[static_cast<size_t>( bar )] ) % 12 + 12 ) % 12 ==
+                                            ( ( h.m_bars[static_cast<size_t>( bar )].m_tones[0] ) % 12 + 12 ) % 12 )
                     ++voiceBad;
             }
         }
@@ -817,7 +817,7 @@ void testHarmony()
     check( resolveBad == 0, "the drop resolves on the tonic chord", fmt( "%d drops", resolveBad ) );
     check( scaleBad == 0, "every chord tone in the chord's scale (the major V of harmonic minor aside)",
            fmt( "%d tones", scaleBad ) );
-    check( voiceBad == 0, "the pad's lowest voice a third or a fifth, from E3 up", fmt( "%d voicings", voiceBad ) );
+    check( voiceBad == 0, "the pad's lowest voice a third or a fifth, from E2 up", fmt( "%d voicings", voiceBad ) );
     std::printf( "         (%d of the plans change key)\n", keyChanges );
     // 03.12.2026: Dorian's vi and Phrygian's v were diminished pads, their tritone at the bottom.
     int dim = 0;

@@ -805,7 +805,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
 
     // ------------------------------------------------------------------------------------------ chords and melody
     {
-        std::array<int, 4> prev{ 60, 64, 67, 72 };
+        std::array<int, 4> prev{ 48, 52, 55, 60 };
         bool               first = true;
         int                bar = 0;
         while ( bar < plan.m_bars )
@@ -906,7 +906,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
                     main = &b;
         const Section *mainDrop =
             plan.m_mainDrop >= 0 ? &plan.m_sections[static_cast<size_t>( plan.m_mainDrop )] : nullptr;
-        // Held chords from bar a to bar b (a note each chord, at most four bars), voiced from the pad's voicing.
+        // Held chords from bar a to bar b (a note each chord, at most four bars), voiced as the pad's, an octave over it.
         auto chords = [&]( PartE part, int a, int b, float vel, int shift, bool bassNote )
         {
             std::array<int, 4> prev{ 57, 60, 64, 69 };
@@ -918,7 +918,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
                 while ( bar + len < b && len < 4 && harm.pc( bar + len, 0 ) == harm.pc( bar, 0 ) &&
                         harm.pc( bar + len, 1 ) == harm.pc( bar, 1 ) )
                     ++len;
-                const std::array<int, 4> v = voicePad( harm, bar, prev, first );
+                const std::array<int, 4> v = voicePad( harm, bar, prev, first, OrchestraFloor );
                 first = false;
                 prev = v;
                 for ( int k = 0; k < 4; ++k )

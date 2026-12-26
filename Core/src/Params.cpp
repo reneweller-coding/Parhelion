@@ -767,7 +767,7 @@ const char *const DefaultPoly =
     "pad.env_amount=0.5;"
     "pad.filter_decay=2000; pad.amp_attack=800; pad.amp_decay=2000; pad.amp_sustain=0.9; pad.amp_release=1500; "
     "pad.width=1;"
-    "pad.delay_send=0; pad.hall_send=0.45; pad.plate_send=0.1; pad.duck=4; pad.hp_floor=200; pad.hp_track=0.6; "
+    "pad.delay_send=0; pad.hall_send=0.45; pad.plate_send=0.1; pad.duck=4; pad.hp_floor=100; pad.hp_track=0.6; "
     "pad.level=-17;"
     "pad.lfo_beats=16; pad.lfo_cutoff=0.3\n"
     "stab.osc=Supersaw; stab.detune=0.4; stab.mix=0.7; stab.dynamic_detune=0.7; stab.cutoff=3500; stab.env_amount=2.0;"

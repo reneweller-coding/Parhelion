@@ -13,7 +13,7 @@
  *  - the bass on the chord's root in the figure the profile draws (off-beat eighths, rolling sixteenths, the gallop, a
  *    walking line with syncopes, a drone), the sub an octave under it on the off-beat eighth (or the drone's whole bar);
  *    the 303 as a sixteen-step sequence with accents and slides (Acid);
- *  - the pad's chords voiced from about A3, the pluck's broken chord in one of the trance rhythms with a surprise now and
+ *  - the pad's chords voiced from about E2, the pluck's broken chord in one of the trance rhythms with a surprise now and
  *    then, the arp's sixteenths over the chord and its octave, the stab's off-beat chords, the counter's held answers;
  *  - the lead: until Phase 3 a stand-in (compose/Melody.h) -- a motif of two bars, phrases of eight (A A' B A''), filtered
  *    as a tease, in full in the drop, an octave up in the main drop's second half;

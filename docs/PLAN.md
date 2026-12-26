@@ -1018,9 +1018,23 @@ von sechzehn Tracks in Uplifting und Dream House dieselbe Schleife i–VI–III�
 
 **Satz.** Die Progression liegt als Pad und/oder rhythmischer Pluck ("Chord Stab"); die Basslinie folgt den Grundtönen und
 signalisiert den Wechsel, während das Pad fast statisch "schwebt". Voicing-Regeln: Pads ab etwa 200 Hz (A3 als tiefste
-Padnote in A-Moll), tiefste Stimme Terz oder Quinte, nie der Grundton (der gehört dem Bass); die None eine Oktave höher;
+Padnote in A-Moll; seit 26.12.2026 überholt, siehe unten), tiefste Stimme Terz oder Quinte, nie der Grundton (der gehört dem Bass); die None eine Oktave höher;
 sus2, sus4 und Power-Chords als Zwischenfarben; offene Lagen für Pads, enge für Plucks; im Build der bVII über die letzten
 zwei Takte gehalten, Auflösung nach i auf Zählzeit 1 des Drops.
+
+**Die Lage der Pads (26.12.2026).** Die 200 Hz sind eine Tutorial-Regel, kein Messwert (Dok., Hinweis zur Quellenlage). Dem
+Nutzer kamen die Pads "sehr, sehr hoch" vor, und die Messung gab ihm recht: im Mittel E4 (nach Zeit gewichtet), dagegen 747
+Pad-Dateien der Trance-MIDI-Pakete im Mittel B3 (Quartile G#3 bis D4) und 96 Akkordspuren mit GM-Padklang bei A#3 (G3 bis
+C#4). Die Pads liegen seitdem eine Oktave tiefer (`PadFloor` E2, `pad.hp_floor` 100 statt 200 Hz), Streicher und Chor
+bleiben ab E3. Nach den Noten ist das etwa so weit unter den Vorlagen, wie es vorher darüber war; der Klang spricht für die
+ganze Oktave. Anteil der Tiefmitten (150 bis 400 Hz) und der Mitten (400 bis 2000 Hz), je zwei Stücke zu fünf Minuten:
+
+| Stil | Tiefmitten vorher | nachher | Aufnahmen (Median) | Mitten vorher | nachher | Aufnahmen (Median) |
+|---|---|---|---|---|---|---|
+| Uplifting | 0,109 / 0,103 | 0,125 / 0,122 | 0,139 | 0,196 / 0,181 | 0,153 / 0,162 | 0,166 |
+| Progressive | 0,120 / 0,154 | 0,156 / 0,204 | 0,122 | 0,158 / 0,188 | 0,130 / 0,135 | 0,104 |
+| Dream House | 0,121 / 0,121 | 0,160 / 0,138 | 0,177 | 0,190 / 0,129 | 0,143 / 0,105 | 0,098 |
+| Deep | 0,165 / 0,108 | 0,176 / 0,185 | 0,267 | 0,232 / 0,253 | 0,201 / 0,213 | 0,126 |
 
 **Rhythmisierte Akkorde.** Kurze Noten in einem 8- oder 16-Step-Muster, das sich wiederholt, vorhersehbare Intervalle mit
 ein bis zwei Überraschungsnoten; der Pluck spielt oft nur Grundton und Quinte oder gebrochene Dreiklänge.

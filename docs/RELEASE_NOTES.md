@@ -20,6 +20,10 @@ ten Deep tracks now have one, held in the breakdowns and off the beat in the gro
 Conklin 2017), many tracks now answer their four chords with other ones from the main drop on. In some of the silences before
 a drop the lead picks itself up alone, two or three notes into its first one. Keys are spread more evenly over the twelve tones.
 
+**Warmer pads** (26.12.2026). The pads sit an octave lower. They lay around E4, well over the pads of real trance, and the
+low mids of our tracks were thin beside the recordings'. Their high pass went down with them, from 200 to 100 Hz; below
+that the kick and the bass stay alone.
+
 **Two thirds more sounds** (25.12.2026). 202 new groups in seventeen of the eighteen banks, 31 360 presets where there were
 18 432: organs, reeds, bells, vowels and growls from twelve new drawn wavetables, plucks from a low pass gate, slide and
 radio leads, phased and flanged pads, tremolo and felt basses, Siberian and hands-on 303s, upright and damped pianos,

@@ -5,8 +5,8 @@
  *
  * **The low end** (PLAN 5.1, 5.2, Dok. 7). The kick owns the downbeat and 45 to 65 Hz; the sub sine starts in the kick's
  * phase where its lock is on; the mid-bass is high-passed so that its fundamental sits above the sub (bass.low_cut, at
- * least BassMinCut). Under 150 Hz nothing else plays: every polyphonic voice has its high pass (poly.hp_floor), every
- * send input its low cut (sends.low_cut).
+ * least BassMinCut). Under 150 Hz nothing else plays but the pad, which reaches down to 100 Hz (26.12.2026): every
+ * polyphonic voice has its high pass (poly.hp_floor), every send input its low cut (sends.low_cut).
  *
  * **The pump** (PLAN 7.3, Dok. 7). The score's ghost kick -- a silent part on every quarter, also where the kick rests --
  * triggers every duck of the deck: the sub's and the mono synths' own (sub.duck, bass.duck, acid.duck), one per
