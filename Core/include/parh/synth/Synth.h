@@ -30,6 +30,7 @@
 #include "parh/mix/Ducker.h"
 #include "parh/synth/Filters.h"
 #include "parh/synth/Modulation.h"
+#include "parh/synth/MonoWaves.h"
 #include "parh/synth/Oscillator.h"
 
 namespace parh
@@ -107,6 +108,9 @@ private:
     double              m_sr = 48000.0;           ///< the sample rate, Hz
     VaOscillator        m_osc;                    ///< at twice the rate
     double              m_subPhase = 0.0;         ///< the square sub's phase, cycles
+    MonoWaves           m_waves;                  ///< the wavetables and the second oscillator (27.12.2026)
+    int                 m_subWave = 3;            ///< the sub's shape
+    bool                m_wavesStale = true;      ///< a note began: the tables' slow things are due
     FilterLane          m_filt;                   ///< the filter, at twice the rate
     HalfbandDesign      m_hb;                     ///< the half-band filter back down to the rate
     HalfbandDown<float> m_down;                   ///< its state

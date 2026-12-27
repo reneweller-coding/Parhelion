@@ -19,6 +19,11 @@
  *
  * **The drums**: four (the timpanist's set), each tuned to the note it plays last; a roll is strokes in quick
  * succession on the ringing membrane.
+ *
+ * **Other drums** (27.12.2026; sixty-four kettles are one kettle): the shell opens from the kettle, whose air tunes the
+ * first modes to a harmonic row, to a drum of two heads, whose modes are the free membrane's (0.63, 1, 1.34, 1.67 ..)
+ * and die faster -- a taiko, a surdo, a gran cassa --; a hard stroke stretches the skin and the pitch falls back
+ * (fall); snares or jingles rattle with it (rattle, rattle_hz); tone is a low pass over the drums. All off by default.
  * @author Rene Weller
  */
 #pragma once
@@ -100,6 +105,7 @@ private:
         double m_spi[TimpaniModes] = {};     ///< ... imaginary part
         double m_sgr[TimpaniModes] = {};     ///< their input gains per sub-step: real part
         double m_sgi[TimpaniModes] = {};     ///< ... imaginary part
+        double m_ratio[TimpaniModes] = {};   ///< their frequencies relative to the note, by the shell
         double m_shape[TimpaniModes] = {};   ///< the modes' shapes at the strike point
         double m_outL[TimpaniModes] = {};    ///< the modes' radiation, left
         double m_outR[TimpaniModes] = {};    ///< the modes' radiation, right
@@ -117,7 +123,16 @@ private:
         double m_f0 = 110.0;       ///< the pitch, Hz
         double m_gainL = 1.0;      ///< the drum's place: gain left
         double m_gainR = 1.0;      ///< ... gain right
+        double m_fall = 0.0;   ///< the skin's stretch at the stroke, semitones: it lets go within a tenth of a second
+        float  m_rattle = 0.0f;         ///< the snare's envelope now
+        float  m_rattleStep = 0.999f;   ///< ... its decay a sample
     };
+    /**
+     * @brief The skin's stretch now, a factor on the pitch.
+     * @param[in] d  the drum
+     * @return the factor
+     */
+    static double stretch( const Drum &d );
     /**
      * @brief Tunes drum @p d to @p pitch, times @p bend, its decays times @p decayMul: the poles, the gains, the
      *        shapes.
@@ -141,6 +156,14 @@ private:
     float                        m_strike = 0.68f;       ///< the strike point, r / a
     float                        m_width = 0.5f;         ///< the width
     float                        m_lowCutHz = 35.0f;     ///< the low cut, Hz
+    float                        m_shell = 0.0f;         ///< 0 the kettle .. 1 an open drum: a taiko, a bass drum
+    float                        m_fall = 0.0f;          ///< how far a hard stroke stretches the skin, semitones
+    float                        m_rattle = 0.0f;        ///< the snares' or the jingles' level
+    float                        m_rattleHz = 2500.0f;   ///< ... where they sound, Hz
+    float                        m_toneHz = 16000.0f;    ///< the high cut, Hz (16 kHz: none)
+    Svf                          m_tone[2];              ///< the high cut, per channel
+    Svf                          m_buzz[2];              ///< the rattle's band, per channel
+    Rng                          m_rng;                  ///< the rattle's noise
     Svf                          m_lowCut[2];            ///< the low cut, per channel
     Drum                         m_drum[TimpaniDrums];   ///< the drums
     NoteModulation<TimpaniDrums> m_mod;                  ///< the modulation, a Modulator per drum (Phase 5b)

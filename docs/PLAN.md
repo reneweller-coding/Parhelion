@@ -23,6 +23,71 @@ aus einer im Dokument zitierten Quelle, **[A]** daraus abgeleitet, **[I]** infer
 gemessen. Was dieser Plan neu vorschlägt, ist [I], bis es gemessen ist.
 
 
+## Neue Klänge: jedes Preset ein eigener Entwurf (27.12.2026)
+
+Auftrag des Nutzers: Presets reparieren statt überspringen, mehr Vielfalt vor allem bei den Pads, alle Synths prüfen,
+Unbrauchbares verwerfen und passende neue erzeugen, die sich deutlich unterscheiden. Quellen, Messverfahren und Maßstab
+stehen im Repository Ephemeris, `docs/research/Klaenge-und-Pads-2026-12-27.md`. Der Weg: freie Entwürfe je Gruppe,
+gespielt und gemessen vom Selbsttest (`POOL_FILE`, `Tests/PresetPool.h`), ausgewählt von `Tools/preset_select.py`.
+
+- **Gefunden:** Die 464 Wavetables der Bibliothek klangen wie sechs eingebaute, weil die Datei nie ausgeliefert und nie
+  geladen wurde. `Core/data/library.phoswt` (23 MB) liegt jetzt im Repository; Plugin, Installer, `parh_render`,
+  Parhelion Sets und die Quest-App laden sie. Die Quest-App ist damit noch nicht gebaut.
+- **Poly** (alle sechs Stimmen): zweite Schicht (`PadLayer.*`), eigene Tabelle für Oszillator 2, Sub. **Bass, Acid:**
+  stufenlose Welle oder Wavetable, zweiter Oszillator, Sub (`MonoWaves.h`).
+- **Lead:** Sein Supersaw im zweiten Oszillator ist eine Vorgabe des Instruments und blieb deshalb in fast jedem Entwurf
+  stehen; jetzt behält ihn einer von dreien. **Kick:** sechs Anschläge und ein Fell (`synth/KickLayer.h`, `widenKick`).
+- **Streicher, ein Fehler im Modell:** Die Hälfte der Energie eines Akkords (C3 bis E4) lag über 2,3 kHz, in den alten
+  Presets wie in den Entwürfen (7 von 72 waren brauchbar). Der Steghügel überragte die Bänder von 350 Hz bis 1 kHz um 6 bis
+  14 dB; er ist jetzt eine Anhebung von wenigen Dezibel, dazu ein Tiefpass über der Gruppe (`tone`, vorgegeben 2,4 kHz) und
+  ein Bogentremolo.
+- **Blech:** Dämpfer (zwei Resonanzen im Becher), Entfernung, Flatterzunge, Posaunen eine Oktave unter den Hörnern
+  (`Brass.*`, auch für Nacreous und Skybreak). **Pauken:** offene Trommel statt Kessel, nachgebendes Fell, Schnarrsaiten,
+  Höhenschnitt (`Timpani.*`, auch für Nacreous). In der Stichprobe lagen beide im Mittel nur 0,40 und 0,55 auseinander.
+- **Percussion:** Eine Gruppe nannte fünf bis acht Regler in engen Bereichen, und achtzig geschlossene Hi-Hats waren eine:
+  Der nächste Nachbar lag 0,05 entfernt. Ein Entwurf setzt jetzt die ganze Stimme (Klangquelle, Rauschen, Filter, Schläge,
+  Körper; `PresetDrums.h`, auch für Totality).
+- **Klavier:** Tone, Drive und Tremolo wirkten nur auf die elektrischen Klaviere, und 64 Presets eines Flügels waren ein
+  Flügel (zwei zufällige einer Gruppe lagen teils nur 0,27 auseinander). Hinter beiden steht jetzt `synth/KeysFinish.*`: Klangfarbe,
+  Vorverstärker, Tremolo, Tiefpass, dazu die zweite Schicht der Pads und ihre Bewegung, auch für Skybreak und Nacreous. Es
+  sind Knöpfe zum Selbstdrehen: Die Klavier-Presets bleiben die alten, ein Klavier soll wie ein Klavier klingen.
+- **Effekte und Wolke:** Meine erste Stichprobe maß sie als stumm; der Test spielte sie falsch an.
+- **Übersetzen:** `PresetBankData.inl` war ein einziger Ausdruck, für den der Compiler über 20 GB brauchte;
+  `gen_bank.py` schreibt jetzt eine Anweisung je Gruppe, und es sind 0,3 GB.
+- **Blockgröße:** Endete ein Ton mitten im Abschnitt, klang die zweite Schicht noch bis zu dessen Ende, je nachdem, wie der
+  Host den Block schneidet; jetzt lässt sie ihn auf einem festen Raster los (`testSecondBody`, `testBlockSizes`).
+- `setDry` nimmt eine Auswahl der Stimmen; die Messung eines Klangs rechnet nur noch das Instrument, das spielt.
+
+Gemessen (1,0 = klar verschieden, der Abstand von Säge zu Rechteck durch dasselbe Filter). Die letzten beiden Spalten:
+wie viele Klänge einer Stichprobe (jeder fünfte) voneinander klar verschieden sind; ein Strich, wo das alte Raster nicht
+gemessen wurde.
+
+| Bank | Entwürfe | brauchbar | gewählt | kleinster Abstand | bisher | jetzt |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kick | 1920 | 1920 | 1536 | 0,32 | – | 60 von 308 |
+| Sub | 1600 | 1600 | 1280 | 0,05 | – | 15 von 256 |
+| Percussion | 2720 | 2720 | 2176 | 0,25 | – | 180 von 436 |
+| Bass | 2560 | 2371 | 2048 | 0,50 | – | 206 von 410 |
+| Acid | 5120 | 3954 | 2048 | 0,72 | – | 362 von 410 |
+| Lead | 5680 | 3216 | 2048 | 0,55 | 34 von 410 | 322 von 410 |
+| Gegenstimme | 5840 | 3161 | 2048 | 0,73 | – | 379 von 410 |
+| Pluck | 4400 | 3419 | 2048 | 0,62 | – | 345 von 410 |
+| Arpeggio | 4400 | 3568 | 2048 | 0,60 | – | 338 von 410 |
+| Pads | 5120 | 4909 | 2048 | 0,86 | 98 von 410 | 367 von 410 |
+| Stab | 4480 | 3736 | 2048 | 0,60 | – | 343 von 410 |
+| Streicher | 3920 | 2769 | 1536 | 0,51 | – | 94 von 308 |
+| Chor | 1920 | 1920 | 1536 | 0,24 | – | 24 von 308 |
+| Blech | 2640 | 2242 | 1280 | 0,10 | – | 14 von 256 |
+| Pauken | 1280 | 1280 | 1024 | 0,21 | – | 31 von 205 |
+| Effekte | 2688 | 2688 | 1536 | 0,08 | – | 102 von 308 |
+| Wolke | 1920 | 1917 | 1536 | 0,34 | – | 151 von 308 |
+
+Der Sub ist absichtlich fast ein Sinus. Chor, Blech und Pauken bilden ein Instrument nach und bleiben ähnlich. Von den
+Effekten spielt die Messung nur Riser, Einschlag, Formant und Rückwärtsschwung; über Gruppen wie `Zaps`, `Bubbling FX`,
+`Quick Passes` und `Broken Circuits` sagt ihr Abstand deshalb wenig. Das Klavier behält seine alten Presets.
+
+Angehört hat die Bänke noch niemand.
+
 ## Das Piano, Teilton für Teilton (24.12.2026)
 
 Nutzer: „Schau dir bitte auch nochmal das Physically-based Piano an und versuche, es deutlich natürlicher klingen zu lassen,

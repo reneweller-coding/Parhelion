@@ -27,6 +27,8 @@ add_library(ParhelionCore STATIC
     src/synth/Timpani.cpp
     src/synth/PianoDesign.cpp
     src/synth/Poly.cpp
+    src/synth/KeysFinish.cpp
+    src/synth/PadLayer.cpp
     src/synth/Sfx.cpp
     src/synth/SfxBankTables.cpp
     src/synth/WaveTable.cpp
@@ -63,6 +65,10 @@ if(WIN32)
     target_link_libraries(ParhelionCore PUBLIC ws2_32)   # the cue sender's UDP socket (Cue.h)
 endif()
 target_compile_features(ParhelionCore PUBLIC cxx_std_20)
+# The wavetable library (Phosphene's, 27.12.2026; WaveTableFile.h) in the source tree, for a development build only.
+if(NOT PARH_SHIP)
+    target_compile_definitions(ParhelionCore PRIVATE PARH_SOURCE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+endif()
 # Position-independent (02.10.2026): on Linux the VST3 is a shared object the core is linked into, and
 # GCC does not make a static library position-independent by itself (Windows and macOS need nothing).
 set_target_properties(ParhelionCore PROPERTIES POSITION_INDEPENDENT_CODE ON)

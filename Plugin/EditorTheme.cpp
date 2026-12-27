@@ -67,7 +67,8 @@ const std::vector<GroupSpec> &layoutOf( parh::ModuleE m )
         { "Punch and Amp",
           F::ENVELOPE,
           { "punch", "punch_decay", "amp_attack", "amp_hold", "*amp_decay", "tail_limit" } },
-        { "Click", F::SOURCE, { "click_level", "click_tone", "click_decay" } },
+        { "Click", F::SOURCE, { "~click_type", "click_level", "click_tone", "click_decay" } },
+        { "Skin", F::SOURCE, { "knock", "knock_hz", "knock_decay" } },
         { "Tone", F::FILTER, { "tone", "low_cut", "dip_freq", "dip" } },
         { "Top Layer", F::SOURCE, { "top_level", "top_pitch", "top_decay", "top_drive", "top_cut" } },
     };
@@ -96,7 +97,11 @@ const std::vector<GroupSpec> &layoutOf( parh::ModuleE m )
         { "Out", F::SPACE, { "*level", "clip", "ceiling" } },
     };
     static const std::vector<GroupSpec> synth = withMod( {
-        { "Oscillator", F::SOURCE, { "*level", "wave", "pulse_width", "sub_osc", "pan", "glide", "drive" } },
+        { "Oscillator",
+          F::SOURCE,
+          { "*level", "wave", "pulse_width", "sub_osc", "pan", "glide", "drive", "~sub_wave" } },
+        { "Wavetable", F::SOURCE, { "~table", "*table_pos", "scan", "scan_hz" } },
+        { "Second Oscillator", F::SOURCE, { "~wave2", "position2", "~osc2_pitch", "osc_mix", "fm" } },
         { "Filter",
           F::FILTER,
           { "~filter", "*cutoff", "*resonance", "env_amount", "decay", "accent", "key_track", "low_cut", "high_cut" } },
@@ -107,7 +112,14 @@ const std::vector<GroupSpec> &layoutOf( parh::ModuleE m )
     {
         std::vector<GroupSpec> g = {
             { "Oscillator", F::SOURCE, { "~osc", "*detune", "mix", "dynamic_detune", "wave", "pulse_width", "drift" } },
-            { "Second Oscillator", F::SOURCE, { "~osc2", "osc2_mix", "~osc2_interval", "osc2_detune" } },
+            { "Second Oscillator",
+              F::SOURCE,
+              { "~osc2", "osc2_mix", "~osc2_interval", "osc2_detune", "~osc2_table", "osc2_position" } },
+            { "Sub", F::SOURCE, { "sub", "~sub_wave", "~sub_octave" } },
+            { "Second Body",
+              F::SOURCE,
+              { "~tone", "*tone_mix", "tone_colour", "tone_walk", "tone_rate", "dust", "air", "low" } },
+            { "Motion", F::MOTION, { "~motion", "*motion_depth", "motion_rate", "motion_tint" } },
             { "FM and Wavetable",
               F::SOURCE,
               { "fm_ratio", "fm_index", "fm_decay", "~table", "position", "pos_env", "pos_decay", "pos_lfo_depth",
@@ -137,12 +149,19 @@ const std::vector<GroupSpec> &layoutOf( parh::ModuleE m )
           F::SOURCE,
           { "~instrument", "*hardness", "strike", "unison", "inharm", "impedance", "stretch", "condition" } },
         { "Playing", F::ENVELOPE, { "*level", "pedal", "sympathetic", "phantom", "damper_noise", "mechanics" } },
-        { "Rhodes and Wurlitzer", F::FILTER, { "*bark", "bell", "ring", "tone", "drive", "tremolo", "trem_rate" } },
+        { "Rhodes and Wurlitzer", F::FILTER, { "*bark", "bell", "ring" } },
+        { "Colour", F::FILTER, { "*tone", "drive", "cut", "tremolo", "trem_rate" } },
+        { "Second Body",
+          F::SOURCE,
+          { "~body_tone", "*body_tone_mix", "body_tone_colour", "body_tone_walk", "body_tone_rate", "body_dust",
+            "body_air", "body_low", "body_attack", "body_release" } },
+        { "Motion", F::MOTION, { "~body_motion", "*body_motion_depth", "body_motion_rate", "body_motion_tint" } },
         { "Out", F::SPACE, { "width", "low_cut", "duck", "room_send", "plate_send", "hall_send" } },
     } );
     static const std::vector<GroupSpec> strings = withMod( {
-        { "Section", F::SOURCE, { "*level", "players", "vibrato" } },
+        { "Section", F::SOURCE, { "*level", "players", "vibrato", "tone" } },
         { "Bow", F::ENVELOPE, { "*pressure", "position", "speed", "attack", "release" } },
+        { "Tremolo", F::MOTION, { "tremolo", "tremolo_rate" } },
         { "Out", F::SPACE, { "width", "low_cut", "duck", "room_send", "plate_send", "hall_send" } },
     } );
     static const std::vector<GroupSpec> choir = withMod( {
@@ -151,12 +170,14 @@ const std::vector<GroupSpec> &layoutOf( parh::ModuleE m )
         { "Out", F::SPACE, { "width", "low_cut", "duck", "room_send", "plate_send", "hall_send" } },
     } );
     static const std::vector<GroupSpec> brass = withMod( {
-        { "Players", F::SOURCE, { "*level", "players", "*pressure", "brassiness", "vibrato" } },
+        { "Players", F::SOURCE, { "*level", "players", "octave", "*pressure", "brassiness", "vibrato", "growl" } },
+        { "Mute", F::FILTER, { "mute", "mute_hz", "tone" } },
         { "Envelope", F::ENVELOPE, { "attack", "release" } },
         { "Out", F::SPACE, { "width", "low_cut", "duck", "room_send", "plate_send", "hall_send" } },
     } );
     static const std::vector<GroupSpec> timpani = withMod( {
-        { "Drums", F::SOURCE, { "*level", "*hardness", "decay", "strike" } },
+        { "Drums", F::SOURCE, { "*level", "*hardness", "decay", "strike", "shell", "fall" } },
+        { "Rattle", F::FILTER, { "rattle", "rattle_hz", "tone" } },
         { "Out", F::SPACE, { "width", "low_cut", "duck", "room_send", "plate_send", "hall_send" } },
     } );
     static const std::vector<GroupSpec> sfx = {

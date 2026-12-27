@@ -120,6 +120,7 @@ double besselJ( int m, double x )
     return sum;
 }
 
+constexpr float  RattleGain = 0.5f;     ///< the snares' level beside the skin's
 constexpr double MalletMass = 0.02;     ///< the mallet's mass, kg
 constexpr double MalletP = 2.3;         ///< the felt's exponent
 constexpr double MembraneMass = 0.12;   ///< the membrane's modal mass, kg
@@ -138,6 +139,8 @@ void Timpani::prepare( double sampleRate, uint64_t seed )
     m_seed = seed;
     m_mod.prepare( sampleRate, mixSeed( seed, 0x4D4F44ull ) );   // "MOD"
     for ( Svf &f : m_lowCut ) f.setQ( m_lowCutHz, 0.707f, static_cast<float>( m_sr ) );
+    for ( Svf &f : m_tone ) f.setQ( m_toneHz, 0.6f, static_cast<float>( m_sr ) );
+    for ( Svf &f : m_buzz ) f.setQ( m_rattleHz, 0.9f, static_cast<float>( m_sr ) );
     reset();
 }
 
@@ -153,8 +156,26 @@ void Timpani::update( const float *v )
         m_lowCutHz = v[timpani::LOW_CUT];
         for ( Svf &f : m_lowCut ) f.setQ( m_lowCutHz, 0.707f, static_cast<float>( m_sr ) );
     }
+    m_shell = v[timpani::SHELL];
+    m_fall = v[timpani::FALL];
+    m_rattle = v[timpani::RATTLE];
+    if ( v[timpani::RATTLE_HZ] != m_rattleHz )
+    {
+        m_rattleHz = v[timpani::RATTLE_HZ];
+        for ( Svf &f : m_buzz ) f.setQ( m_rattleHz, 0.9f, static_cast<float>( m_sr ) );
+    }
+    if ( v[timpani::TONE] != m_toneHz )
+    {
+        m_toneHz = v[timpani::TONE];
+        for ( Svf &f : m_tone ) f.setQ( m_toneHz, 0.6f, static_cast<float>( m_sr ) );
+    }
     m_mod.set(
         readModCore( v + timpani::MOD_FIRST, TimpaniModDests, static_cast<int>( std::size( TimpaniModDests ) ) ) );
+}
+
+double Timpani::stretch( const Drum &d )
+{
+    return d.m_fall > 0.0 && d.m_age < 0.5 ? std::exp2( d.m_fall * std::exp( -d.m_age / 0.06 ) / 12.0 ) : 1.0;
 }
 
 void Timpani::modDrum( int k, bool strike )
@@ -178,7 +199,8 @@ void Timpani::modDrum( int k, bool strike )
     }
     // The pedal and the decay: the modes tuned again where they have moved.
     const double bend =
-        std::pow( 2.0, std::clamp( static_cast<double>( m_mod.get( k, ModDestE::PITCH ) ), -5.0, 5.0 ) / 12.0 );
+        std::pow( 2.0, std::clamp( static_cast<double>( m_mod.get( k, ModDestE::PITCH ) ), -5.0, 5.0 ) / 12.0 ) *
+        stretch( d );
     const double decayMul =
         std::exp2( std::clamp( static_cast<double>( m_mod.get( k, ModDestE::DECAY ) ), -3.0, 2.0 ) );
     if ( std::fabs( bend - d.m_bend ) > 1e-6 || std::fabs( decayMul - d.m_decayMul ) > 1e-6 )
@@ -201,6 +223,9 @@ void Timpani::reset()
 {
     for ( Drum &d : m_drum ) d = Drum{};
     for ( Svf &f : m_lowCut ) f.m_ic1 = f.m_ic2 = 0.0f;
+    for ( Svf &f : m_tone ) f.m_ic1 = f.m_ic2 = 0.0f;
+    for ( Svf &f : m_buzz ) f.m_ic1 = f.m_ic2 = 0.0f;
+    m_rng.seed( mixSeed( m_seed, 0x52415454ull ) );   // "RATT"
     m_pos = 0;
     m_mod.reset();
 }
@@ -214,11 +239,14 @@ void Timpani::tune( Drum &d, int pitch, double bend, double decayMul )
     d.m_f0 = f0;
     for ( int k = 0; k < TimpaniModes; ++k )
     {
-        const Mode &md = table().m_modes[k];
-        double      w = 2.0 * PiD * f0 * md.m_ratio;
+        const Mode  &md = table().m_modes[k];
+        const double open = static_cast<double>( m_shell );
+        d.m_ratio[k] = md.m_ratio + open * ( md.m_j / 3.832 - md.m_ratio );
+        double w = 2.0 * PiD * f0 * d.m_ratio[k];
         if ( w > 0.9 * PiD * m_sr ) w = 0.9 * PiD * m_sr;
         const double sigma =
-            md.m_t60 > 0.0 ? 6.91 / ( md.m_t60 * static_cast<double>( m_decay ) * decayMul ) * std::sqrt( 110.0 / f0 )
+            md.m_t60 > 0.0 ? 6.91 / ( md.m_t60 * ( 1.0 - 0.6 * open ) * static_cast<double>( m_decay ) * decayMul ) *
+                                 std::sqrt( 110.0 / f0 )
                            : 1e4;   // a smaller drum rings shorter
         const cd lam( -sigma, w );
         const cd p = std::exp( lam * T ), g = ( p - 1.0 ) / lam, ps = std::exp( lam * ( T / Os ) ),
@@ -273,13 +301,16 @@ void Timpani::noteOn( int pitch, float velocity, bool, double )
     d.m_quiet = 0;
     d.m_K = 8e7 * static_cast<double>( m_hardness );
     d.m_gainL = d.m_gainR = 1.0;
+    d.m_fall = static_cast<double>( m_fall * velocity );
+    d.m_rattle = m_rattle * ( 0.3f + 0.7f * velocity );
+    d.m_rattleStep = static_cast<float>( std::exp( -1.0 / ( m_sr * 0.09 * static_cast<double>( m_decay ) ) ) );
+    if ( d.m_fall > 0.0 || d.m_bend != 1.0 ) tune( d, pitch, stretch( d ) );
     m_mod.noteOn( at, m_pos, pitch, velocity );
     if ( m_mod.on() ) modDrum( at, true );
     // The mallet meets the membrane where it is.
     double       ym = 0.0;
-    const double fm = m_mod.on() ? d.m_f0 : midiToHz( pitch );
-    for ( int k = 0; k < TimpaniModes; ++k )
-        ym += d.m_shape[k] * d.m_zi[k] / ( 2.0 * PiD * fm * table().m_modes[k].m_ratio );
+    const double fm = d.m_f0;
+    for ( int k = 0; k < TimpaniModes; ++k ) ym += d.m_shape[k] * d.m_zi[k] / ( 2.0 * PiD * fm * d.m_ratio[k] );
     d.m_yh = ym;
     d.m_vh = 0.5 + 3.5 * static_cast<double>( velocity );
     d.m_contact = true;
@@ -297,13 +328,23 @@ void Timpani::process( float *L, float *R, int n )
         if ( modded && m_pos % 32 == 0 )
             for ( int k = 0; k < TimpaniDrums; ++k )
                 if ( m_drum[k].m_on ) modDrum( k, false );
+        if ( !modded && m_pos % 32 == 0 )
+            for ( Drum &d : m_drum )   // the stretched skin lets go
+                if ( d.m_on && d.m_bend != 1.0 ) tune( d, d.m_pitch, d.m_bend < 1.0005 ? 1.0 : stretch( d ) );
         ++m_pos;
         double outL = 0.0, outR = 0.0;
+        float  buzzL = 0.0f, buzzR = 0.0f;
         for ( Drum &d : m_drum )
         {
             if ( !d.m_on ) continue;
             d.m_age += T;
-            const double f0 = modded ? d.m_f0 : midiToHz( d.m_pitch );
+            const double f0 = d.m_f0;
+            if ( d.m_rattle > 1e-5f )
+            {
+                buzzL += d.m_rattle * m_rng.bipolar();
+                buzzR += d.m_rattle * m_rng.bipolar();
+                d.m_rattle *= d.m_rattleStep;
+            }
             const double K = modded ? d.m_K : K0;
             if ( d.m_contact )
             {
@@ -312,7 +353,7 @@ void Timpani::process( float *L, float *R, int n )
                     // The membrane's displacement under the mallet: Re(-i / w z) per mode, times its shape.
                     double ym = 0.0;
                     for ( int k = 0; k < TimpaniModes; ++k )
-                        ym += d.m_shape[k] * d.m_zi[k] / ( 2.0 * PiD * f0 * table().m_modes[k].m_ratio );
+                        ym += d.m_shape[k] * d.m_zi[k] / ( 2.0 * PiD * f0 * d.m_ratio[k] );
                     const double u = d.m_yh - ym;
                     const double F = u > 0.0 ? K * std::pow( u, MalletP ) : 0.0;
                     d.m_vh -= F / MalletMass * Ts;
@@ -367,10 +408,24 @@ void Timpani::process( float *L, float *R, int n )
             d.m_quiet = !d.m_contact && peak < 1e-7 ? d.m_quiet + 1 : 0;
             if ( d.m_quiet > 4800 ) d.m_on = false;
         }
-        float lp, bp, hp;
-        m_lowCut[0].tick( static_cast<float>( outL ) * m_level * 0.5f, lp, bp, hp );
+        float lp, bp, hp, l = static_cast<float>( outL ), r = static_cast<float>( outR );
+        if ( m_rattle > 0.0f )
+        {
+            m_buzz[0].tick( buzzL, lp, bp, hp );
+            l += RattleGain * bp;
+            m_buzz[1].tick( buzzR, lp, bp, hp );
+            r += RattleGain * bp;
+        }
+        if ( m_toneHz < 15900.0f )
+        {
+            m_tone[0].tick( l, lp, bp, hp );
+            l = lp;
+            m_tone[1].tick( r, lp, bp, hp );
+            r = lp;
+        }
+        m_lowCut[0].tick( l * m_level * 0.5f, lp, bp, hp );
         L[i] = hp;
-        m_lowCut[1].tick( static_cast<float>( outR ) * m_level * 0.5f, lp, bp, hp );
+        m_lowCut[1].tick( r * m_level * 0.5f, lp, bp, hp );
         R[i] = hp;
     }
 }

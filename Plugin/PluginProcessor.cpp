@@ -5,6 +5,8 @@
  * @author Rene Weller
  */
 #include "PluginProcessor.h"
+#include "parh/synth/WaveTableFile.h"
+#include <mutex>
 #include "PluginEditor.h"
 #include "parh/Export.h"
 #include "parh/FactorySets.h"
@@ -145,8 +147,32 @@ void designBiquad( double b0, double b1, double b2, double a0, double a1, double
 
 }   // namespace
 
+/**
+ * @brief Points the core at the wavetable library beside the program or in the bundle's resources, once per process
+ *        (27.12.2026, as Phosphene's installSearchPaths()).
+ */
+static void findWaveTables()
+{
+    static std::once_flag once;
+    std::call_once( once,
+                    []
+                    {
+                        for ( const juce::File &f :
+                              { juce::File::getSpecialLocation( juce::File::currentExecutableFile ),
+                                juce::File::getSpecialLocation( juce::File::currentApplicationFile ) } )
+                        {
+                            const juce::File dir = f.isDirectory() ? f : f.getParentDirectory();
+                            for ( const juce::File &d : { dir, dir.getParentDirectory().getChildFile( "Resources" ),
+                                                          dir.getChildFile( "Contents" ).getChildFile( "Resources" ) } )
+                                if ( d.getChildFile( "library.phoswt" ).existsAsFile() )
+                                    return setWaveTableSearchPath( d.getFullPathName().toStdString() );
+                        }
+                    } );
+}
+
 ParhelionProcessor::ParhelionProcessor() : juce::AudioProcessor( busLayout() ), juce::Thread( "Parhelion composer" )
 {
+    findWaveTables();
     ParamStore &s = store();
     for ( int id = 0; id < s.count(); ++id )
     {
@@ -629,6 +655,7 @@ void ParhelionProcessor::loadEngine( const Playing &p )
 
 void ParhelionProcessor::timerCallback()
 {
+    ensureVoiceTables( store(), nullptr );   // a table picked by hand is expanded here, not on the audio thread
     // Ableton Link (02.10.2026): the standalone joins the session while the setting is on; a DAW's transport rules the
     // plugin. The follow flag falls when the session goes.
     m_link.setEnabled( wrapperType == wrapperType_Standalone &&

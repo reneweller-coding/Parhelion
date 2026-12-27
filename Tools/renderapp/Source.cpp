@@ -22,6 +22,7 @@
 #include "parh/compose/Composer.h"
 #include "parh/compose/Set.h"
 #include "parh/compose/Style.h"
+#include "parh/synth/WaveTableFile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -324,6 +325,14 @@ private:
 class ParhelionSource : public renderkit::Source
 {
 public:
+    /** @brief Points the core at the wavetable library installed beside this program, as parh_render does. */
+    ParhelionSource()
+    {
+        parh::setWaveTableSearchPath( juce::File::getSpecialLocation( juce::File::currentExecutableFile )
+                                          .getParentDirectory()
+                                          .getFullPathName()
+                                          .toStdString() );
+    }
     juce::String product() const override { return "Parhelion"; }
     juce::String title() const override { return "Parhelion Sets"; }
     juce::String subtitle() const override { return "Render tracks and DJ sets into files, faster than real time"; }

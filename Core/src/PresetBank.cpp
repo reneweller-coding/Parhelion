@@ -7,6 +7,8 @@
  *       drawn from a few values), the kit's roles and the banks of the physical voices.
  * @author Rene Weller
  */
+#include "parh/PresetDrums.h"
+#include "parh/PresetWiden.h"
 #include "parh/Presets.h"
 #include "parh/synth/Modulation.h"
 #include <algorithm>
@@ -65,9 +67,16 @@ struct Trims
     const short *m_tenths;   ///< a preset's correction in tenths of a dB, by index
     int          m_count;    ///< how many were measured
 };
+/** @brief A bank's draws (PresetPicks.inl). */
+struct Picks
+{
+    const short *m_draws;   ///< the number of the draw at every place
+    int          m_count;   ///< how many places have one
+};
 
 #include "PresetBankData.inl"
 #include "PresetTrims.inl"
+#include "PresetPicks.inl"
 
 namespace
 {
@@ -134,7 +143,7 @@ std::string prefixOf( const Bank &b )
  * @param[in]     prefix  the bank's key prefix
  * @param[in]     key     the knob's key
  * @param[in]     k       the knob's range or list
- * @param[in]     row     the grid's row
+ * @param[in]     row     the grid's row, -1: a free draw, the axes are drawn too
  * @param[in]     col     the grid's column
  * @param[in,out] rng     the random stream
  * @return false when the key is unknown
@@ -147,8 +156,8 @@ bool setKnob( ParamStore &p, const std::string &prefix, const std::string &key, 
     float t = 0.0f;
     switch ( k.m_axis )
     {
-    case 'A': t = static_cast<float>( row ) / 7.0f; break;
-    case 'B': t = static_cast<float>( col ) / 7.0f; break;
+    case 'A': t = row < 0 ? rng.uniform() : static_cast<float>( row ) / 7.0f; break;
+    case 'B': t = col < 0 ? rng.uniform() : static_cast<float>( col ) / 7.0f; break;
     case 'R': t = rng.uniform(); break;
     default: t = 0.0f; break;
     }
@@ -173,14 +182,196 @@ bool setKnob( ParamStore &p, const std::string &prefix, const std::string &key, 
     }
     else
     {
+        // A free draw goes a little beyond the group's range at both ends.
+        if ( row < 0 ) t = 1.3f * t - 0.15f;
         const float a = p.toNormalised( id, k.m_lo ), b = p.toNormalised( id, k.m_hi );
-        p.setNormalised( id, a + t * ( b - a ) );
+        p.setNormalised( id, std::clamp( a + t * ( b - a ), 0.0f, 1.0f ) );
     }
     return true;
 }
 
 /**
- * @brief The presets of one bank.
+ * @brief The bowed strings: from the sul tasto behind a mute to the ponticello, still, trembling (27.12.2026).
+ * @param[in,out] d  the preset
+ */
+void widenBowed( PresetDraw &d )
+{
+    d.set( "players", static_cast<float>( d.chance( 0.2f ) ? 1 + d.below( 2 ) : 3 + d.below( 4 ) ) );
+    d.set( "position", d.between( -1.0f, 0.8f ) );
+    d.scale( "pressure", 0.55f, 1.7f );
+    d.scale( "speed", 0.6f, 1.6f );
+    d.set( "vibrato", d.between( 0.0f, 1.8f ) );
+    d.scale( "attack", 0.4f, 3.0f );
+    d.scale( "release", 0.5f, 3.0f );
+    d.set( "tone", d.ratio( 600.0f, 4500.0f ) );
+    if ( d.chance( 0.3f ) )
+    {
+        d.set( "tremolo", d.between( 0.35f, 1.0f ) );
+        d.set( "tremolo_rate", d.ratio( 4.0f, 14.0f ) );
+    }
+}
+
+/**
+ * @brief A piano: the hammers, where they strike, the strings and what rings along, then what stands behind it.
+ * @param[in,out] d      the piano's knobs
+ * @param[in,out] body   the second body's
+ * @param[in]     group  the group's name
+ */
+void widenPiano( PresetDraw &d, PresetDraw &body, const std::string &group )
+{
+    // (The unison and the condition stay the group's: a piano is out of tune where its group says so.)
+    if ( d.get( "instrument" ) < 3.5f )
+    {
+        d.scale( "hardness", 0.45f, 2.2f );
+        d.set( "strike", d.get( "strike" ) + d.between( -0.5f, 0.5f ) );
+        d.scale( "impedance", 0.5f, 2.0f );
+        d.scale( "inharm", 0.7f, 1.5f );
+        d.set( "sympathetic", d.between( 0.0f, 2.0f ) );
+        d.set( "phantom", d.between( 0.0f, 3.0f ) );
+        d.set( "damper_noise", d.between( 0.0f, 1.0f ) );
+        d.set( "mechanics", d.between( 0.0f, 1.0f ) );
+        widenKeysFinish( d, body, group );
+        return;
+    }
+    const float drive = d.get( "drive" ), tremolo = d.get( "tremolo" ), rate = d.get( "trem_rate" );
+    widenKeysFinish( d, body, group );
+    // The electric ones: their own bark, bell and ring, the preamplifier and the vibrato near where the group has them.
+    d.set( "bark", d.get( "bark" ) + d.between( -0.3f, 0.4f ) );
+    d.set( "bell", d.get( "bell" ) + d.between( -0.35f, 0.35f ) );
+    d.scale( "ring", 0.6f, 1.7f );
+    d.set( "drive", drive + d.between( -0.2f, 0.5f ) );
+    d.set( "tremolo", d.chance( 0.3f ) ? 0.0f : tremolo + d.between( -0.2f, 0.4f ) );
+    d.set( "trem_rate", rate * d.ratio( 0.6f, 1.7f ) );
+}
+
+/**
+ * @brief One preset.
+ * @param[in,out] p     a store to work in
+ * @param[in]     b     the bank
+ * @param[in]     g     the group
+ * @param[in]     at    its place in the group: the row's adjective, the column's noun
+ * @param[in]     draw  the number of a free draw (PresetWiden.h), -1 the grid
+ * @return the preset, its level not yet corrected
+ */
+SoundPreset one( ParamStore &p, const Bank &b, size_t g, int at, int draw )
+{
+    const int         base = p.base( b.m_module, b.m_module == ModuleE::PERC ? 0 : b.m_instance );
+    const int         count = ParamStore::moduleCount( b.m_module );
+    const std::string prefix = prefixOf( b );
+    uint64_t          salt = 0x50415248'42414E4Bull;   // "PARHBANK"
+    for ( const char *c = b.m_label; *c != 0; ++c ) salt = mixSeed( salt, static_cast<uint64_t>( *c ) );
+    std::vector<bool> named( static_cast<size_t>( count ) );   // the knobs the preset's group sets
+    const Group      &grp = b.m_groups[g];
+    const int         row = draw < 0 ? at / 8 : -1, col = draw < 0 ? at % 8 : -1;
+    for ( int k = 0; k < count; ++k ) p.set( base + k, p.defaultValue( base + k ) );
+    std::fill( named.begin(), named.end(), false );
+    Rng rng;
+    rng.seed( mixSeed( salt, static_cast<uint64_t>( g * 64 ) +
+                                 ( draw >= 0 ? 0x100000000ull * static_cast<uint64_t>( draw + 1 )
+                                             : static_cast<uint64_t>( row * 8 + col ) ) ) );
+    auto put = [&]( const std::string &key, const Knob &k )
+    {
+        if ( setKnob( p, prefix, key, k, row, col, rng ) )
+            named[static_cast<size_t>( p.find( prefix + key ) - base )] = true;
+    };
+    for ( const Knob &k : grp.m_knobs ) put( k.m_key, k );
+    int lfoNext = 1, slotNext = 1;
+    for ( const Mod &m : grp.m_mods )
+    {
+        const float roll = rng.uniform();
+        if ( roll >= m.m_chance || slotNext > ModSlots ) continue;
+        bool usesLfo = false;
+        for ( const Knob &k : m.m_knobs ) usesLfo = usesLfo || std::string( k.m_key ).find( '@' ) != std::string::npos;
+        if ( usesLfo && lfoNext > Lfos ) continue;
+        for ( const Knob &k : m.m_knobs )
+        {
+            const std::string key = replaceAll( replaceAll( k.m_key, '@', lfoNext ), '#', slotNext );
+            // A source of -1 is the LFO this recipe took (ModSource: LFO n is n).
+            if ( key.find( "_src" ) != std::string::npos && k.m_lo < 0.0f )
+            {
+                const Knob c{ k.m_key, static_cast<float>( lfoNext ), static_cast<float>( lfoNext ), 'C', nullptr };
+                put( key, c );
+            }
+            else
+            {
+                put( key, k );
+            }
+        }
+        if ( usesLfo ) ++lfoNext;
+        ++slotNext;
+    }
+    if ( draw >= 0 )
+    {
+        PresetDraw d( p, prefix.substr( 0, prefix.size() - 1 ), rng );
+        if ( b.m_module == ModuleE::POLY )
+        {
+            const std::string voice = PolyInstanceNames[b.m_instance];
+            // The second oscillator the voice comes with -- the lead's supersaw in unison -- stays in a third of the draws:
+            // widenPoly() leaves one that is there alone, and for a group that asks for none it is no more than a default.
+            const int second = p.find( prefix + "osc2" );
+            if ( second >= 0 && !named[static_cast<size_t>( second - base )] && p.get( second ) >= 0.5f &&
+                 d.chance( 0.67f ) )
+                p.set( second, 0.0f );
+            widenPoly( d, voice, grp.m_name );
+            if ( draw >= SwellDraws && voice == "pad" ) widenSwell( d, false );
+        }
+        else if ( b.m_module == ModuleE::BASS || b.m_module == ModuleE::ACID )
+            widenMono( d, b.m_label );
+        else if ( b.m_module == ModuleE::KICK )
+            widenKick( d );
+        else if ( b.m_module == ModuleE::BRASS )
+            widenBrass( d );
+        else if ( b.m_module == ModuleE::TIMPANI )
+            widenTimpani( d );
+        else if ( b.m_module == ModuleE::PERC )
+        {
+            // (A percussion preset lists only what it sets, the rest is the lane's: a draw sets the whole voice but the tuning.)
+            widenPerc( d, grp.m_roles );
+            for ( int k = 0; k < count; ++k )
+                if ( !presetLeaves( b.m_module, k ) && k != perc::TUNE ) named[static_cast<size_t>( k )] = true;
+        }
+        else if ( b.m_module == ModuleE::STRINGS )
+            widenBowed( d );
+        else if ( b.m_module == ModuleE::PIANO )
+        {
+            PresetDraw body( p, prefix + "body_", rng );
+            widenPiano( d, body, grp.m_name );
+        }
+        else
+        {
+            const int  matrix = p.find( prefix + "menv_attack" ), end = p.find( prefix + "mx8_amount" );
+            const bool drum = b.m_module == ModuleE::KICK || b.m_module == ModuleE::SUB;
+            widenAny(
+                p, base, count,
+                [&]( int k )
+                {
+                    const int id = base + k;
+                    return !presetLeaves( b.m_module, k ) && !( matrix >= 0 && id >= matrix && id <= end ) &&
+                           ( named[static_cast<size_t>( k )] || !drum );
+                },
+                drum ? 0.12f : 0.3f, rng );
+        }
+    }
+    SoundPreset sp;
+    sp.m_group = grp.m_name;
+    sp.m_name = std::string( b.m_adj[at / 8] ) + " " + grp.m_nouns[at % 8];
+    sp.m_groupIndex = static_cast<int>( g );
+    for ( int k = 0; k < 5; ++k ) sp.m_style[k] = grp.m_style[k];
+    sp.m_roles = grp.m_roles;
+    // A percussion preset lists only what its group names: the rest is the lane's own (presetKnobs). Until
+    // 25.12.2026 it carried the first lane's defaults -- the closed hat's low cut at 3 kHz and its noise --
+    // onto the toms, the congas, the snares and the rides.
+    for ( int k = 0; k < count; ++k )
+        if ( !presetLeaves( b.m_module, k ) && ( named[static_cast<size_t>( k )] || b.m_module != ModuleE::PERC ) )
+            sp.m_values.emplace_back( k, p.get( base + k ) );
+    return sp;
+}
+
+/**
+ * @brief The presets of one bank. Until 27.12.2026 a grid of eight by eight of every group: sixty-four neighbours a knob's
+ *        turn apart, a handful of sounds. A place holds a free draw of its group now, the one PresetPicks.inl names;
+ *        Tools/preset_select.py chooses them by how they sound, as far from each other as the bank's size allows, the rows
+ *        from dark to bright as before.
  * @param[in] b      the bank
  * @param[in] index  its index
  * @return its presets
@@ -189,74 +380,17 @@ std::vector<SoundPreset> build( const Bank &b, int index )
 {
     std::vector<SoundPreset> out;
     auto                     p = std::make_unique<ParamStore>();
-    const int                base = p->base( b.m_module, b.m_module == ModuleE::PERC ? 0 : b.m_instance );
-    const int                count = ParamStore::moduleCount( b.m_module );
-    const std::string        prefix = prefixOf( b );
-    uint64_t                 salt = 0x50415248'42414E4Bull;   // "PARHBANK"
-    for ( const char *c = b.m_label; *c != 0; ++c ) salt = mixSeed( salt, static_cast<uint64_t>( *c ) );
     out.reserve( b.m_groups.size() * PresetsPerGroup );
-    std::vector<bool> named( static_cast<size_t>( count ) );   // the knobs the preset's group sets
     for ( size_t g = 0; g < b.m_groups.size(); ++g )
-    {
-        const Group &grp = b.m_groups[g];
-        for ( int row = 0; row < 8; ++row )
-            for ( int col = 0; col < 8; ++col )
-            {
-                for ( int k = 0; k < count; ++k ) p->set( base + k, p->defaultValue( base + k ) );
-                std::fill( named.begin(), named.end(), false );
-                Rng rng;
-                rng.seed( mixSeed( salt, static_cast<uint64_t>( g * 64 + row * 8 + col ) ) );
-                auto put = [&]( const std::string &key, const Knob &k )
-                {
-                    if ( setKnob( *p, prefix, key, k, row, col, rng ) )
-                        named[static_cast<size_t>( p->find( prefix + key ) - base )] = true;
-                };
-                for ( const Knob &k : grp.m_knobs ) put( k.m_key, k );
-                int lfoNext = 1, slotNext = 1;
-                for ( const Mod &m : grp.m_mods )
-                {
-                    const float roll = rng.uniform();
-                    if ( roll >= m.m_chance || slotNext > ModSlots ) continue;
-                    bool usesLfo = false;
-                    for ( const Knob &k : m.m_knobs )
-                        usesLfo = usesLfo || std::string( k.m_key ).find( '@' ) != std::string::npos;
-                    if ( usesLfo && lfoNext > Lfos ) continue;
-                    for ( const Knob &k : m.m_knobs )
-                    {
-                        const std::string key = replaceAll( replaceAll( k.m_key, '@', lfoNext ), '#', slotNext );
-                        // A source of -1 is the LFO this recipe took (ModSource: LFO n is n).
-                        if ( key.find( "_src" ) != std::string::npos && k.m_lo < 0.0f )
-                        {
-                            const Knob c{ k.m_key, static_cast<float>( lfoNext ), static_cast<float>( lfoNext ), 'C',
-                                          nullptr };
-                            put( key, c );
-                        }
-                        else
-                        {
-                            put( key, k );
-                        }
-                    }
-                    if ( usesLfo ) ++lfoNext;
-                    ++slotNext;
-                }
-                SoundPreset sp;
-                sp.m_group = grp.m_name;
-                sp.m_name = std::string( b.m_adj[row] ) + " " + grp.m_nouns[col];
-                sp.m_groupIndex = static_cast<int>( g );
-                for ( int k = 0; k < 5; ++k ) sp.m_style[k] = grp.m_style[k];
-                sp.m_roles = grp.m_roles;
-                if ( index >= 0 && static_cast<int>( out.size() ) < PresetTrims[index].m_count )
-                    sp.m_trimDb = 0.1f * static_cast<float>( PresetTrims[index].m_tenths[out.size()] );
-                // A percussion preset lists only what its group names: the rest is the lane's own (presetKnobs). Until
-                // 25.12.2026 it carried the first lane's defaults -- the closed hat's low cut at 3 kHz and its noise --
-                // onto the toms, the congas, the snares and the rides.
-                for ( int k = 0; k < count; ++k )
-                    if ( !presetLeaves( b.m_module, k ) &&
-                         ( named[static_cast<size_t>( k )] || b.m_module != ModuleE::PERC ) )
-                        sp.m_values.emplace_back( k, p->get( base + k ) );
-                out.push_back( std::move( sp ) );
-            }
-    }
+        for ( int at = 0; at < PresetsPerGroup; ++at )
+        {
+            const int   i = static_cast<int>( out.size() );
+            const bool  drawn = index >= 0 && i < PresetPicks[index].m_count;
+            SoundPreset sp = one( *p, b, g, at, drawn ? PresetPicks[index].m_draws[i] : -1 );
+            if ( index >= 0 && i < PresetTrims[index].m_count )
+                sp.m_trimDb = 0.1f * static_cast<float>( PresetTrims[index].m_tenths[i] );
+            out.push_back( std::move( sp ) );
+        }
     return out;
 }
 
@@ -289,6 +423,14 @@ int bankIndex( ModuleE module, int instance )
         if ( all[i].m_module == module && ( module != ModuleE::POLY || all[i].m_instance == instance ) )
             return static_cast<int>( i );
     return -1;
+}
+
+SoundPreset presetCandidate( ModuleE module, int instance, int group, int draw )
+{
+    const bank::Bank *b = bank::bankOf( module, instance );
+    if ( b == nullptr || group < 0 || group >= static_cast<int>( b->m_groups.size() ) ) return {};
+    auto p = std::make_unique<ParamStore>();
+    return bank::one( *p, *b, static_cast<size_t>( group ), draw < 0 ? ( -1 - draw ) % 64 : 0, draw );
 }
 
 const std::vector<SoundPreset> &factoryPresets( ModuleE module, int instance )

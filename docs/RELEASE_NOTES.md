@@ -28,11 +28,40 @@ stays. Their high passes went down with them.
 low mids of our tracks were thin beside the recordings'. Their high pass went down with them, from 200 to 100 Hz; below
 that the kick and the bass stay alone.
 
+**New sounds in every bank** (27.12.2026). The presets of a group used to stand on a grid of eight by eight, two to six
+knobs in even steps, and neighbours sounded alike. Now a preset is a design of its own over the whole synth. Many more
+were drafted than there are places; all were played and measured, and those least like each other stayed. None whistles
+far over its keys, none is silent, none dies under a held key. The names and numbers are the old ones, the sounds behind
+them are not: **pieces, sets and projects saved before sound different.**
+
+**The wavetables are there** (27.12.2026). The menus listed 464 wavetables of a library that never came with the
+program; six built-in ones stood in for all of them. The library is part of the package now (23 MB), in the plugin, in
+Parhelion Sets and on the Quest.
+
+**Pads, wide and deep** (27.12.2026). Every melodic voice has a second layer of fifteen soft spectra, from strings and
+monks to glass and nebula, with dust, air, a sine under the lowest note and nine motions, from the ensemble of the
+seventies to bands that breathe against each other. Wide does not mean out of tune: nothing is detuned against the root.
+The second oscillator has a wavetable of its own, and there is a sub. Bass and 303 take any wave or wavetable, a second
+oscillator and a sub too.
+
+**Kicks with more than one beater** (27.12.2026). The kick had one click, a burst of noise. Now there are six -- noise, a
+tick, a crack of three strokes, wood, grit and a snap -- and a damped skin over the body, from a low thud to a high knock.
+Both join after the body and leave its lock to the sub alone. The percussion's presets set the whole drum now -- its source,
+noise, filter, strokes and body -- where they used to turn a few knobs a little and eighty hats were nearly one.
+
+**Pianos with a record behind them** (27.12.2026). Tone, drive and tremolo reached the electric pianos alone; now they reach
+the grand and the upright too. Behind all of them stand a low pass and the pads' second layer and motions: a piano over
+strings, a choir or a nebula that follows its keys. They are knobs to turn; the piano presets are the ones before.
+
+**Strings that do not whistle, a brass section with mutes** (27.12.2026). The bowed strings carried half of their
+energy above 2.3 kHz, a fault in every version so far; their bodies are balanced now, and a tone knob sets how far away
+they sit. New are a trembling bow, mutes, a flutter tongue and trombones an octave below the horns, and
+timpani that open into a taiko or a bass drum, with a skin that gives and snares that rattle.
+
 **Two thirds more sounds** (25.12.2026). 202 new groups in seventeen of the eighteen banks, 31 360 presets where there were
 18 432: organs, reeds, bells, vowels and growls from twelve new drawn wavetables, plucks from a low pass gate, slide and
 radio leads, phased and flanged pads, tremolo and felt basses, Siberian and hands-on 303s, upright and damped pianos,
-ensembles, whispering choirs, vinyl and gated drums. Two tracks of a style now share a sound group half as often. The first
-1024 of every bank stay what they were, so old sets sound as before.
+ensembles, whispering choirs, vinyl and gated drums. Two tracks of a style now share a sound group half as often.
 
 **A kit with bodies again** (25.12.2026, a fault in every version up to 1.3.0). Each percussion preset also carried the
 closed hat's low cut and noise, whatever drum it was for, so toms, congas, snares, rides and crashes sounded thin. A

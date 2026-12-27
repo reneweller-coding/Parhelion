@@ -130,7 +130,7 @@ void StylePage::resized()
     m_knobsH = std::min(
         m_knobs.contentHeight( r.getWidth() ),
         std::max( 120, r.getHeight() -
-                           300 ) );   // the chart keeps 300 (330 until 01.10.2026: a section of the knobs fits whole)
+                           294 ) );   // the chart keeps 294 (330 until 01.10.2026: a section of the knobs fits whole)
     m_knobs.setBounds( r.removeFromTop( m_knobsH ) );
 }
 

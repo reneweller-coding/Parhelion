@@ -73,6 +73,15 @@ bool hasPresets( ModuleE module );
  */
 const std::vector<SoundPreset> &factoryPresets( ModuleE module, int instance = 0 );
 /**
+ * @brief A sound of a bank as it is drawn, chosen for a place or not (27.12.2026; PresetWiden.h, Tools/preset_select.py).
+ * @param[in] module    the module
+ * @param[in] instance  its instance
+ * @param[in] group     the bank's group, from 0
+ * @param[in] draw      the draw's number; -1 .. -64 a place of the grid the bank was
+ * @return the sound
+ */
+SoundPreset presetCandidate( ModuleE module, int instance, int group, int draw );
+/**
  * @brief Whether a preset leaves knob @p k of @p module alone (the mix's, the composer's, the pattern's).
  * @param[in] module  the module
  * @param[in] k       the knob's index within the module

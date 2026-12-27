@@ -28,6 +28,8 @@
  *   @arg @c PARH_PROFILE - prints what each stage of the engine cost after a render (Profile.h)
  */
 #include "parh/Engine.h"
+#include "parh/synth/WaveTableFile.h"
+#include <filesystem>
 #include "parh/Export.h"
 #include "parh/Leveler.h"
 #include "parh/Loudness.h"
@@ -195,6 +197,8 @@ bool writeText( const std::string &path, const std::string &text )
  */
 int main( int argc, char **argv )
 {
+    // The wavetable library lies beside an installed program; a development build finds the source tree's.
+    if ( argc > 0 ) setWaveTableSearchPath( std::filesystem::absolute( argv[0] ).parent_path().string() );
     uint64_t    seed = 1;
     double      rate = 48000.0;
     int         block = 512;

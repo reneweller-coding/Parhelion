@@ -7,6 +7,7 @@
  * @author Rene Weller
  */
 #include "parh/Deck.h"
+#include "parh/synth/WaveTableFile.h"
 #include "parh/Presets.h"
 #include "parh/Profile.h"
 #include <algorithm>
@@ -36,6 +37,32 @@ constexpr double LeadSeconds = 0.5;      ///< a deck starts playing this long be
 constexpr double TailSeconds = 20.0;     ///< and plays on this long after its last (rooms, delays)
 }   // namespace
 
+void ensureVoiceTables( const ParamStore &params, const Score *score )
+{
+    // The knobs that name a table, and how many entries their lists have before the first one.
+    std::vector<std::pair<int, int>> knobs;
+    for ( int i = 0; i < PolyInstances; ++i )
+    {
+        knobs.push_back( { params.id( ModuleE::POLY, i, poly::TABLE ), 0 } );
+        knobs.push_back( { params.id( ModuleE::POLY, i, poly::OSC2_TABLE ), 1 } );
+    }
+    for ( const ModuleE m : { ModuleE::BASS, ModuleE::ACID } )
+        for ( const int k : { waves::TABLE, waves::WAVE2 } )
+            knobs.push_back( { params.id( m, 0, synth::WAVES + k ), 1 } );
+    std::vector<int> want;
+    auto             add = [&]( float value, int shift )
+    {
+        const int t = static_cast<int>( std::lround( value ) ) - shift;
+        if ( waveTableIsLibrary( t ) && !waveTableLoaded( t ) ) want.push_back( t );
+    };
+    for ( const auto &[id, shift] : knobs ) add( params.get( id ), shift );
+    if ( score != nullptr )
+        for ( const KnobSet &s : score->m_knobs )
+            for ( const auto &[id, shift] : knobs )
+                if ( s.m_param == id ) add( s.m_value, shift );
+    if ( !want.empty() ) ensureWaveTables( want.data(), static_cast<int>( want.size() ) );
+}
+
 void Deck::prepare( const ParamStore *params, double sampleRate, int index )
 {
     m_params = params;
@@ -63,6 +90,7 @@ void Deck::prepare( const ParamStore *params, double sampleRate, int index )
     m_retDuck.prepare( sampleRate );
     m_piano.prepare( sampleRate );
     m_epiano.prepare( sampleRate );
+    m_keysFinish.prepare( sampleRate, 0x4B455946ull + static_cast<uint64_t>( index ) );   // "KEYF"
     m_pianoDuck.prepare( sampleRate );
     m_strings.prepare( sampleRate, 0x5354524Eull + static_cast<uint64_t>( index ) );   // "STRN"
     m_choir.prepare( sampleRate, 0x43484F49ull + static_cast<uint64_t>( index ) );     // "CHOI"
@@ -156,6 +184,7 @@ void Deck::load( const Score &score )
     m_loaded = true;
     m_score = score;
     m_score.sort();
+    ensureVoiceTables( *m_params, &m_score );
     m_lateTrims.reserve( m_score.m_levels.size() );
     m_lateBal.reserve( m_score.m_levels.size() );
     m_lateTone.reserve( m_score.m_levels.size() );
@@ -314,6 +343,7 @@ void Deck::seek( int64_t sample )
     m_piano.reset();
     m_epiano.prepare( m_sampleRate );
     for ( Svf &f : m_epianoCut ) f.reset();
+    m_keysFinish.reset();
     m_strings.reset();
     m_choir.reset();
     m_brass.reset();
@@ -513,10 +543,10 @@ void Deck::updateCell( int64_t sample )
     m_beatsPerSample = bpm / ( 60.0 * m_sampleRate );
     const float msToBeats = static_cast<float>( bpm / 60000.0 );
 
-    float v[128];
-    static_assert( poly::COUNT <= 128 && perc::COUNT <= 128 && kick::COUNT <= 128 && synth::COUNT <= 128 &&
-                       piano::COUNT <= 128 && strings::COUNT <= 128 && choir::COUNT <= 128 && brass::COUNT <= 128 &&
-                       timpani::COUNT <= 128,
+    float v[192];
+    static_assert( poly::COUNT <= 192 && perc::COUNT <= 192 && kick::COUNT <= 192 && synth::COUNT <= 192 &&
+                       piano::COUNT <= 192 && strings::COUNT <= 192 && choir::COUNT <= 192 && brass::COUNT <= 192 &&
+                       timpani::COUNT <= 192,
                    "the cell's scratch holds a module" );
     // The modulation's shared sources (Phase 5b, Modulation.h): the player's wheel and pressure, the score's energy.
     ModGlobals glob;
@@ -630,6 +660,10 @@ void Deck::updateCell( int64_t sample )
             m_epianoGain = dbToGain( v[piano::LEVEL] + MakeUpDb );
             for ( Svf &f : m_epianoCut ) f.setQ( v[piano::LOW_CUT], 0.7071f, static_cast<float>( m_sampleRate ) );
         }
+        // Behind either of them (KeysFinish.h); the electric ones have their own tone, drive and tremolo.
+        m_keysFinish.set( m_electric ? 0.5f : v[piano::TONE], m_electric ? 0.0f : v[piano::DRIVE],
+                          m_electric ? 0.0f : v[piano::TREMOLO], v[piano::TREM_RATE], v + piano::BODY,
+                          dbToGain( v[piano::LEVEL] ), v[piano::LOW_CUT] );
     }
     voice( ModuleE::STRINGS, m_strings, m_orchSends[0], m_orchDuck[0], strings::ROOM_SEND, strings::PLATE_SEND,
            strings::HALL_SEND, strings::DUCK );
@@ -940,9 +974,11 @@ void Deck::dispatchPlayed( const Ev &e )
         {
             m_piano.noteOff( e.m_pitch );
             m_epiano.noteOff( e.m_pitch );
+            m_keysFinish.noteOff( e.m_pitch );
             return;
         }
         if ( muted( perform::MUTE_LEAD ) ) return;
+        m_keysFinish.noteOn( e.m_pitch, e.m_velocity, e.m_pitch );
         if ( m_electric )
         {
             constexpr int64_t Held = int64_t{ 1 } << 40;   // (its end is the note's off)
@@ -1002,28 +1038,34 @@ void Deck::render( int64_t sample, float *L, float *R, int n, float *const *stem
     const bool stems = stemL != nullptr;
     // Where this span starts in its cell: spans end at notes too, so it need not start on the raster line.
     const double spanOffset = static_cast<double>( sample - m_cellSample );
-    // The sources.
+    // The sources; dry only the ones asked for.
+    const auto runs = [this]( int part ) { return ( ( m_dryParts >> part ) & 1u ) != 0u; };
+    if ( runs( 0 ) )
     {
         PARH_PROF( KICK );
         m_kick.process( m_kickBuf.data(), m_bodyBuf.data(), n );
     }
+    if ( runs( 1 ) )
     {
         PARH_PROF( SUB );
         m_sub.process( m_subBuf.data(), n );
     }
+    if ( runs( 2 ) )
     {
         PARH_PROF( KIT );
         m_kit.processLanes( n );
     }
     {
         PARH_PROF( BASS );
-        m_bass.process( m_bassL.data(), m_bassR.data(), n );
-        m_acid.process( m_acidL.data(), m_acidR.data(), n );
+        if ( runs( 3 ) ) m_bass.process( m_bassL.data(), m_bassR.data(), n );
+        if ( runs( 4 ) ) m_acid.process( m_acidL.data(), m_acidR.data(), n );
     }
     {
         PARH_PROF( POLY );
-        for ( int i = 0; i < PolyInstances; ++i ) m_poly[i].process( m_polyL[i].data(), m_polyR[i].data(), n );
+        for ( int i = 0; i < PolyInstances; ++i )
+            if ( runs( 5 + i ) ) m_poly[i].process( m_polyL[i].data(), m_polyR[i].data(), n );
     }
+    if ( runs( 11 ) )
     {
         PARH_PROF( PIANO );
         m_piano.process( m_pianoL.data(), m_pianoR.data(), n );
@@ -1040,26 +1082,65 @@ void Deck::render( int64_t sample, float *L, float *R, int n, float *const *stem
                 m_pianoR[static_cast<size_t>( i )] += hpR * m_epianoGain;
             }
         }
+        if ( m_keysFinish.active() ) m_keysFinish.process( m_pianoL.data(), m_pianoR.data(), n );
     }
+    if ( runs( 12 ) )
     {
         PARH_PROF( STRINGS );
         m_strings.process( m_orchL[0].data(), m_orchR[0].data(), n );
     }
+    if ( runs( 13 ) )
     {
         PARH_PROF( CHOIR );
         m_choir.process( m_orchL[1].data(), m_orchR[1].data(), n );
     }
+    if ( runs( 14 ) )
     {
         PARH_PROF( BRASS );
         m_brass.process( m_orchL[2].data(), m_orchR[2].data(), n );
     }
+    if ( runs( 15 ) )
     {
         PARH_PROF( TIMPANI );
         m_timpani.process( m_orchL[3].data(), m_orchR[3].data(), n );
     }
+    if ( runs( 16 ) )
     {
         PARH_PROF( SFX );
         m_sfx.processSplit( m_fxL.data(), m_fxR.data(), m_fxSub.data(), m_fxWetL.data(), m_fxWetR.data(), n );
+    }
+    if ( m_dry && ( m_dryParts >> 17 ) != 0u )
+    {
+        constexpr int Pad = 4;   // (Params.h, the poly synths' order)
+        m_cloud.process( m_polyL[Pad].data(), m_polyR[Pad].data(), L, R, n );
+        return;
+    }
+    if ( m_dry )
+    {
+        for ( int i = 0; i < n; ++i )
+        {
+            const size_t k = static_cast<size_t>( i );
+            float        l = m_kickBuf[k] + m_subBuf[k] + m_bassL[k] + m_acidL[k] + m_pianoL[k];
+            float        r = m_kickBuf[k] + m_subBuf[k] + m_bassR[k] + m_acidR[k] + m_pianoR[k];
+            for ( int v = 0; v < PolyInstances; ++v )
+            {
+                l += m_polyL[v][k];
+                r += m_polyR[v][k];
+            }
+            for ( int v = 0; v < 4; ++v )
+            {
+                l += m_orchL[v][k];
+                r += m_orchR[v][k];
+            }
+            for ( int v = 0; v < PercLanes; ++v )
+            {
+                l += m_kit.laneL()[static_cast<size_t>( v ) * Raster + k];
+                r += m_kit.laneR()[static_cast<size_t>( v ) * Raster + k];
+            }
+            L[i] = l + m_fxL[k] + m_fxSub[k] + m_fxWetL[k];
+            R[i] = r + m_fxR[k] + m_fxSub[k] + m_fxWetR[k];
+        }
+        return;
     }
     PARH_PROF_BEGIN( Buses );
 

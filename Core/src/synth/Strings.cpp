@@ -40,6 +40,8 @@ const Family Families[StringFamilies] = {
     { { 28, 33, 38, 43 }, { 270.0f, 280.0f, 300.0f, 310.0f }, 1.05, 1e-4, 0.45f, 0.24, 1000.0 },   // basses
 };
 
+constexpr float OutGain = 0.24f;   ///< the section's level after the bodies
+
 using cd = std::complex<double>;   ///< A complex number.
 
 }   // namespace
@@ -57,6 +59,7 @@ void StringSection::prepare( double sampleRate, uint64_t seed )
     m_sr = sampleRate;
     m_seed = seed;
     for ( Svf &f : m_lowCut ) f.setQ( m_lowCutHz, 0.707f, static_cast<float>( m_sr ) );
+    for ( Svf &f : m_tone ) f.setQ( m_toneHz, 0.6f, static_cast<float>( m_sr ) );
     // The bodies: the signature modes (Bissinger 2008) scaled per family, statistical modes above with the bridge hill.
     Rng r;
     r.seed( mixSeed( seed, 0x424F4459ull ) );   // "BODY"
@@ -83,9 +86,10 @@ void StringSection::prepare( double sampleRate, uint64_t seed )
                              hi = std::min( 9000.0 * std::sqrt( fam.m_bodyScale ), 0.45 * m_sr );
                 hz = lo * std::pow( hi / lo, ( m - 4 + 0.5 * r.uniform() ) / ( BodyModes - 4 ) );
                 q = 15.0 + 12.0 * r.uniform();
-                // The bridge hill: a broad rise around its frequency, falling above.
+                // The bridge hill: a broad rise around its frequency, falling above (a few decibels since
+                // 27.12.2026).
                 const double x = std::log2( hz / fam.m_hillHz );
-                w = ( 0.35 + 0.4 * r.uniform() ) * ( 0.4 + 1.2 * std::exp( -x * x / 0.5 ) ) *
+                w = ( 0.35 + 0.4 * r.uniform() ) * ( 0.25 + 0.25 * std::exp( -x * x / 0.5 ) ) *
                     ( r.uniform() < 0.5f ? -1.0 : 1.0 );
             }
             const double wn = 2.0 * PiD * hz, sigma = wn / ( 2.0 * q );
@@ -103,7 +107,7 @@ void StringSection::prepare( double sampleRate, uint64_t seed )
         }
         static const float Gain[StringFamilies] = { 1.0f, 0.35f, 0.2f, 0.1f };
         b.m_gain = Gain[f];
-        b.m_direct = 0.3f;
+        b.m_direct = 0.15f;
     }
     reset();
 }
@@ -121,6 +125,13 @@ void StringSection::update( const float *v )
     m_width = v[strings::WIDTH];
     m_mod.set(
         readModCore( v + strings::MOD_FIRST, StringsModDests, static_cast<int>( std::size( StringsModDests ) ) ) );
+    m_tremolo = v[strings::TREMOLO];
+    m_tremoloHz = v[strings::TREMOLO_RATE];
+    if ( v[strings::TONE] != m_toneHz )
+    {
+        m_toneHz = v[strings::TONE];
+        for ( Svf &f : m_tone ) f.setQ( m_toneHz, 0.6f, static_cast<float>( m_sr ) );
+    }
     if ( v[strings::LOW_CUT] != m_lowCutHz )
     {
         m_lowCutHz = v[strings::LOW_CUT];
@@ -151,6 +162,7 @@ void StringSection::reset()
         b.m_quiet = 0;
     }
     for ( Svf &f : m_lowCut ) f.m_ic1 = f.m_ic2 = 0.0f;
+    for ( Svf &f : m_tone ) f.m_ic1 = f.m_ic2 = 0.0f;
     m_pos = 0;
     m_mod.reset();
 }
@@ -236,6 +248,8 @@ void StringSection::startLane( int lane, int pitch, float velocity, bool staccat
     l.m_vibHz = 5.0f + 1.5f * l.m_noise.uniform();
     l.m_vibCents = ( 10.0f + 15.0f * l.m_noise.uniform() ) * m_vibrato;
     l.m_vibPhase = TwoPi * l.m_noise.uniform();
+    l.m_tremPh = 2.0 * PiD * static_cast<double>( player ) / StringPlayers;
+    l.m_tremHz = 0.92 + 0.032 * static_cast<double>( player );
     const float pan = std::clamp( fam.m_pan * m_width + 0.15f * m_width * l.m_noise.bipolar(), -1.0f, 1.0f );
     l.m_panL = std::cos( ( pan + 1.0f ) * Pi / 4.0f );
     l.m_panR = std::sin( ( pan + 1.0f ) * Pi / 4.0f );
@@ -461,8 +475,10 @@ void StringSection::processWith( float *L, float *R, int n )
         // the section's output is exactly zero and nothing in it moves -- the cell has no lane to update, the bow no
         // group, the bodies nothing, and the low cut of zero is zero -- so the segment is only counted. It cost 0.3 %
         // of a core in every track without an orchestra.
-        bool rest = m_lowCut[0].m_ic1 == 0.0f && m_lowCut[0].m_ic2 == 0.0f && m_lowCut[1].m_ic1 == 0.0f &&
-                    m_lowCut[1].m_ic2 == 0.0f;
+        bool rest = true;
+        for ( int c = 0; rest && c < 2; ++c )
+            rest = m_lowCut[c].m_ic1 == 0.0f && m_lowCut[c].m_ic2 == 0.0f && m_tone[c].m_ic1 == 0.0f &&
+                   m_tone[c].m_ic2 == 0.0f;
         for ( int lane = 0; rest && lane < StringLanes; ++lane ) rest = !m_lane[lane].m_on;
         for ( int f = 0; rest && f < StringFamilies; ++f ) rest = !m_body[f].m_active;
         if ( rest )
@@ -503,6 +519,11 @@ void StringSection::processWith( float *L, float *R, int n )
                     }
                 }
                 l.m_t += dt;
+                if ( m_tremolo > 0.0f )
+                {   // the bow turns: it all but stops, the speed and the force together
+                    env *= 1.0f - 0.45f * m_tremolo * static_cast<float>( 1.0 - std::cos( l.m_tremPh ) );
+                    l.m_tremPh += 2.0 * PiD * m_tremoloHz * l.m_tremHz * dt;
+                }
                 m_vb[i][lane] = l.m_vbow * env;
                 m_fb[i][lane] = l.m_fbow * env * ( 1.0f + 0.08f * l.m_noise.bipolar() );
             }
@@ -562,9 +583,11 @@ void StringSection::processWith( float *L, float *R, int n )
                 outR += ( y8[2 * f + 1] + b.m_direct * in8[2 * f + 1] ) * b.m_gain;
             }
             float lp, bp, hp;
-            m_lowCut[0].tick( outL * m_level * 0.24f, lp, bp, hp );
+            m_tone[0].tick( outL * m_level * OutGain, lp, bp, hp );
+            m_lowCut[0].tick( lp, lp, bp, hp );
             L[done + i] = hp;
-            m_lowCut[1].tick( outR * m_level * 0.24f, lp, bp, hp );
+            m_tone[1].tick( outR * m_level * OutGain, lp, bp, hp );
+            m_lowCut[1].tick( lp, lp, bp, hp );
             R[done + i] = hp;
         }
         // At the cell's end: lanes whose bow has lifted and whose string is quiet stop; a body with no player rests.

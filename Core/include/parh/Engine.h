@@ -238,6 +238,16 @@ public:
      */
     void setLive( bool on );
     /**
+     * @brief The decks without strip, effect and mix, and no master (Deck::setDry). For measuring how a synth sounds.
+     * @param[in] on     true: dry
+     * @param[in] parts  which instruments run (Deck::setDry)
+     */
+    void setDry( bool on, unsigned parts = 0x1FFFFu )
+    {
+        m_dry = on;
+        for ( Deck &d : m_decks ) d.setDry( on, parts );
+    }
+    /**
      * @name A MIDI keyboard (01.10.2026, perform.keyboard_part)
      * The keys play a voice of the lead deck (the track whose sounds the knobs show) with its sound, past the mutes;
      * perform.keyboard_mode Replace leaves that voice's generated notes out (by channel: from a voice's first played key
@@ -501,6 +511,7 @@ private:
     void showKnobs( int d );
     /// Live play (setLive).
     bool m_live = false;
+    bool m_dry = false;   ///< setDry
     /** @brief A key queued for the current process() call (queueLive). */
     struct LiveKey
     {

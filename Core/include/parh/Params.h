@@ -167,6 +167,10 @@ enum : int
     TOP_DECAY,
     TOP_DRIVE,
     TOP_CUT,
+    CLICK_TYPE,    ///< what strikes (KickClickE, 27.12.2026)
+    KNOCK,         ///< the skin's level
+    KNOCK_HZ,      ///< its pitch
+    KNOCK_DECAY,   ///< its time to -60 dB
     COUNT
 };
 }
@@ -270,6 +274,23 @@ enum : int
     COUNT
 };
 }
+/** @brief A mono synth's further oscillators (MonoWaves.h, 27.12.2026): the same knobs in the bass and in the acid. */
+namespace waves
+{
+enum : int
+{
+    TABLE,        ///< the first oscillator's wavetable, 0 the saw and pulse
+    TABLE_POS,    ///< its place in it
+    SCAN,         ///< how far the places walk
+    SCAN_HZ,      ///< how fast
+    WAVE2,        ///< the second oscillator's wavetable, 0 none
+    POSITION2,    ///< its place in it
+    OSC2_PITCH,   ///< its interval
+    OSC_MIX,      ///< the first alone .. the second alone
+    FM,           ///< its phase modulation of the first
+    COUNT
+};
+}
 /**
  * @brief Parameters of a mono synth voice (modules Bass and Acid, PLAN 5.2, 5.3): a PolyBLEP oscillator with a sub
  *        oscillator, one of Ephemeris' circuit filters at twice the rate, envelopes, accent and glide, and its strip.
@@ -302,8 +323,10 @@ enum : int
     ROOM_SEND,
     DUCK,
     DUCK_RELEASE,
-    MOD_FIRST,   ///< the modulation block's core from here (Modulation.h, readModCore: 48 knobs; Phase 5b)
-    COUNT = MOD_FIRST + 48
+    MOD_FIRST,                ///< the modulation block's core from here (Modulation.h, readModCore: 48 knobs; Phase 5b)
+    WAVES = MOD_FIRST + 48,   ///< the further oscillators (waves::)
+    SUB_WAVE = WAVES + waves::COUNT,   ///< the sub: sine, triangle, saw, square
+    COUNT
 };
 }
 /**
@@ -429,6 +452,26 @@ enum : int
     MX8_SRC,
     MX8_DST,
     MX8_AMOUNT,
+    /** @name The second body and the motion (27.12.2026; PadLayer.h), oscillator 2's own table, the sub
+     *  @{ */
+    TONE,
+    TONE_MIX,
+    TONE_COLOUR,
+    TONE_WALK,
+    TONE_RATE,
+    DUST,
+    AIR,
+    LOW,
+    MOTION,
+    MOTION_DEPTH,
+    MOTION_RATE,
+    MOTION_TINT,
+    OSC2_TABLE,      ///< 0: the voice's own table; else a table's index + 1
+    OSC2_POSITION,   ///< the place in it (its movements are the first table's)
+    SUB,             ///< the sub oscillator's level
+    SUB_WAVE,        ///< sine, triangle, saw, square
+    SUB_OCTAVE,      ///< one or two octaves down
+    /** @} */
     COUNT
 };
 }
@@ -580,7 +623,8 @@ enum : int
     TREM_RATE,               ///< its rate, Hz
     TONE,                    ///< 0 dark .. 1 bright
     DRIVE,                   ///< the preamp
-    COUNT
+    BODY,                    ///< the low pass and the second body behind it (KeysFinish.h: 15 knobs; 27.12.2026)
+    COUNT = BODY + 15
 };
 constexpr int FirstPlayKnob = LEVEL;   ///< the knobs before it change the design
 constexpr int FirstElectric = 4;       ///< piano.instrument from here on: the Rhodes, the Wurlitzer
@@ -628,7 +672,10 @@ enum : int
     ROOM_SEND,
     PLATE_SEND,
     HALL_SEND,
-    MOD_FIRST,   ///< the modulation block's core (48 knobs; Phase 5b)
+    TONE,           ///< the section's high cut, Hz: the bow's width, the mute, the distance
+    TREMOLO,        ///< the bow's trembling, 0 .. 1
+    TREMOLO_RATE,   ///< ... its rate, Hz
+    MOD_FIRST,      ///< the modulation block's core (48 knobs; Phase 5b)
     COUNT = MOD_FIRST + 48
 };
 }
@@ -673,6 +720,11 @@ enum : int
     ROOM_SEND,
     PLATE_SEND,
     HALL_SEND,
+    TONE,        ///< the section's high cut, Hz: the distance (16 kHz: none)
+    MUTE,        ///< the mute in the bell, 0 open .. 1
+    MUTE_HZ,     ///< ... its resonance: 700 a cup, 1200 a straight one, 1800 a Harmon
+    GROWL,       ///< the flutter tongue
+    OCTAVE,      ///< every other player an octave lower, as loud as this
     MOD_FIRST,   ///< the modulation block's core (48 knobs; Phase 5b)
     COUNT = MOD_FIRST + 48
 };
@@ -708,6 +760,11 @@ enum : int
     ROOM_SEND,
     PLATE_SEND,
     HALL_SEND,
+    SHELL,       ///< 0 the kettle, its modes a harmonic row .. 1 an open drum: a taiko, a gran cassa
+    FALL,        ///< how far a hard stroke stretches the skin, semitones: the pitch falls back
+    RATTLE,      ///< snares or jingles that rattle with it
+    RATTLE_HZ,   ///< ... where they sound, Hz
+    TONE,        ///< the high cut, Hz: the distance (16 kHz: none)
     MOD_FIRST,   ///< the modulation block's core (48 knobs; Phase 5b)
     COUNT = MOD_FIRST + 48
 };

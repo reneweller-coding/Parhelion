@@ -18,6 +18,26 @@ constexpr double PiD = 3.141592653589793;      ///< pi
 constexpr double Ln1000 = 6.907755278982137;   ///< ln 1000: a decay of 60 dB
 }   // namespace
 
+namespace
+{
+/**
+ * @brief The sub's shape.
+ * @param[in] kind   sine, triangle, saw, square
+ * @param[in] phase  its phase, 0..1
+ * @return the sample, about as loud in every shape
+ */
+float subShape( int kind, float phase )
+{
+    switch ( kind )
+    {
+    case 0: return 1.41421356f * std::sin( 2.0f * Pi * phase );
+    case 1: return 1.6f * ( phase < 0.5f ? 4.0f * phase - 1.0f : 3.0f - 4.0f * phase );
+    case 2: return 1.6f * ( 2.0f * phase - 1.0f );
+    default: return phase < 0.5f ? 1.0f : -1.0f;
+    }
+}
+}   // namespace
+
 void MonoSynth::prepare( double sampleRate, uint64_t seed )
 {
     m_sr = sampleRate;
@@ -40,6 +60,7 @@ void MonoSynth::reset()
     m_fenv = 0.0;
     m_subPhase = 0.0;
     m_slidePending = false;
+    m_wavesStale = true;
     m_pos = 0;
     m_mod.reset();
 }
@@ -56,6 +77,8 @@ void MonoSynth::update( const float *v, float minLowCut )
     m_wave = v[synth::WAVE];
     m_pw = v[synth::PULSE_WIDTH];
     m_sub = v[synth::SUB_OSC];
+    m_waves.set( v + synth::WAVES );
+    m_subWave = std::clamp( static_cast<int>( std::lround( v[synth::SUB_WAVE] ) ), 0, 3 );
     m_model = static_cast<FilterModelE>(
         std::clamp( static_cast<int>( std::lround( v[synth::FILTER] ) ), 0, FilterModels - 2 ) );
     m_cutoff = v[synth::CUTOFF];
@@ -130,6 +153,8 @@ void MonoSynth::noteOn( int pitch, float velocity, double late, bool accent, boo
     m_noteAccent = accent;
     if ( !legato )
     {
+        m_waves.restart( 0.0 );
+        m_wavesStale = true;
         m_amp.setTimes( m_attack, m_decay, m_sustain, std::max( m_release, static_cast<float>( 0.5 / m_targetHz ) ) );
         m_amp.noteOn();
         m_amp.advanceAttack( late );
@@ -180,11 +205,20 @@ void MonoSynth::process( float *L, float *R, int n )
             const double hzm = m_hz * m_pitchMul;
             m_osc.set( hzm, sr2, m_wave, m_pwNow );
             float x = m_osc.next();
-            // The sub: a square an octave down, naive but low (its first alias lies far under its own level at bass
-            // pitches, and the filter follows).
+            if ( m_waves.on() )
+            {
+                if ( h == 0 && ( ( m_pos & 7 ) == 0 || m_wavesStale ) )
+                {
+                    m_waves.control( hzm, sr2, m_wavesStale ? 2 : 16 );
+                    m_wavesStale = false;
+                }
+                x = m_waves.tick( x );
+            }
+            // The sub an octave down: a square, naive but low (its first alias lies far under its own level at bass
+            // pitches, and the filter follows), or since 27.12.2026 a sine, a triangle or a saw as loud.
             m_subPhase += 0.5 * hzm / sr2;
             m_subPhase -= std::floor( m_subPhase );
-            x += m_sub * ( m_subPhase < 0.5 ? 1.0f : -1.0f );
+            if ( m_sub > 0.0f ) x += m_sub * subShape( m_subWave, static_cast<float>( m_subPhase ) );
             x = std::tanh( x * m_drive ) * m_driveNorm;
             // The key tracking's factor, taken again only where the pitch or the knob moved: the same pow of the same
             // numbers, one of three transcendental calls a sample fewer (the optimisation pass, 29.09.2026).

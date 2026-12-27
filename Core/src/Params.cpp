@@ -8,8 +8,11 @@
  * @author Rene Weller
  */
 #include "parh/Params.h"
+#include "parh/synth/PadLayer.h"
 #include "parh/fx/Disperser.h"
 #include "parh/synth/WaveTableFile.h"
+#include "parh/synth/KickLayer.h"
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -216,6 +219,11 @@ const ParamDesc KickParams[kick::COUNT] = {
     { "top_decay", "Top Decay", "ms", 20.0f, 400.0f, 70.0f, CurveE::LOG },
     { "top_drive", "Top Drive", "", 0.0f, 1.0f, 0.40f, CurveE::LINEAR },
     { "top_cut", "Top Cut", "Hz", 80.0f, 2000.0f, 100.0f, CurveE::LOG },
+    { "click_type", "Click Type", "", 0.0f, static_cast<float>( KickClickE::COUNT ) - 1.0f, 0.0f, CurveE::CHOICE,
+      KickClickNames },
+    { "knock", "Skin", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "knock_hz", "Skin Pitch", "Hz", 90.0f, 1600.0f, 320.0f, CurveE::LOG },
+    { "knock_decay", "Skin Decay", "ms", 5.0f, 120.0f, 30.0f, CurveE::LOG },
 };
 
 /**
@@ -304,6 +312,41 @@ const ParamDesc MasterParams[master::COUNT] = {
 };
 
 /**
+ * @brief The wavetables behind a first entry of its own.
+ * @param[in] first  that entry
+ * @return the names, for the life of the program
+ */
+std::array<const char *, NumWaveTables + 1> tablesAfter( const char *first )
+{
+    std::array<const char *, NumWaveTables + 1> names{};
+    names[0] = first;
+    for ( size_t i = 0; i < static_cast<size_t>( NumWaveTables ); ++i ) names[i + 1] = WaveTableNames[i];
+    return names;
+}
+const std::array<const char *, NumWaveTables + 1> MonoTableNames = tablesAfter( "Saw / Pulse" );
+const std::array<const char *, NumWaveTables + 1> SecondWaveNames = tablesAfter( "Off" );
+const char *const MonoIntervalNames[] = { "Octave Below", "Unison", "Octave", "Octave + Fifth", "2 Octaves" };
+/// A mono synth's further oscillators (waves::).
+#define PARH_WAVES                                                                                                     \
+    { "table", "Table", "", 0.0f, static_cast<float>( NumWaveTables ), 0.0f, CurveE::CHOICE, MonoTableNames.data() },  \
+        { "table_pos", "Position", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },                                             \
+        { "scan", "Scan", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },                                                      \
+        { "scan_hz", "Scan Rate", "Hz", 0.01f, 8.0f, 0.1f, CurveE::LOG }, { "wave2",                                   \
+                                                                            "Osc 2",                                   \
+                                                                            "",                                        \
+                                                                            0.0f,                                      \
+                                                                            static_cast<float>( NumWaveTables ),       \
+                                                                            0.0f,                                      \
+                                                                            CurveE::CHOICE,                            \
+                                                                            SecondWaveNames.data() },                  \
+        { "position2", "Osc 2 Position", "", 0.0f, 1.0f, 0.3f, CurveE::LINEAR },                                       \
+        { "osc2_pitch", "Osc 2 Interval", "", 0.0f, 4.0f, 1.0f, CurveE::CHOICE, MonoIntervalNames },                   \
+        { "osc_mix", "Osc Mix", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },                                                \
+    {                                                                                                                  \
+        "fm", "FM", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR                                                               \
+    }
+const char *const MonoSubNames[] = { "Sine", "Triangle", "Saw", "Square" };
+/**
  * A mono synth voice (PLAN 5.2): Totality's table. The defaults are the trance mid-bass's (Dok. 5: a saw, a 24 dB low
  * pass with a short filter envelope, no unison, mono, a little saturation, 100 to 400 Hz; for the off-beat eighth an amp
  * decay of about 40 ms and no sustain, so the note has died before the next kick), ducked 6 to 10 dB; the 303 line's
@@ -335,7 +378,19 @@ const ParamDesc SynthParams[synth::COUNT] = {
     { "duck", "Duck", "dB", 0.0f, 24.0f, 8.0f, CurveE::LINEAR },
     { "duck_release", "Duck Release", "ms", 30.0f, 600.0f, 110.0f, CurveE::LOG },
     PARH_MOD_CORE( SynthModDestNames, 8.0f ),
+    PARH_WAVES,
+    { "sub_wave", "Sub Wave", "", 0.0f, 3.0f, 3.0f, CurveE::CHOICE, MonoSubNames },
 };
+/** Oscillator 2's table: the voice's, or any (27.12.2026). */
+const std::array<const char *, NumWaveTables + 1> SecondTableNames = []()
+{
+    std::array<const char *, NumWaveTables + 1> names{};
+    names[0] = "As Osc 1";
+    for ( size_t i = 0; i < static_cast<size_t>( NumWaveTables ); ++i ) names[i + 1] = WaveTableNames[i];
+    return names;
+}();
+const char *const SubWaveNames[] = { "Sine", "Triangle", "Saw", "Square" };
+const char *const SubOctaveNames[] = { "-1 Octave", "-2 Octaves" };
 
 /**
  * The polyphonic voice (PLAN 5.5 to 5.7): Phosphene's table, its order kept but for the entries nothing here plays;
@@ -456,6 +511,25 @@ const ParamDesc PolyParams[poly::COUNT] = {
     { "mx8_src", "Mod 8 Source", "", 0.0f, 12.0f, 0.0f, CurveE::CHOICE, ModSourceNames },
     { "mx8_dst", "Mod 8 Target", "", 0.0f, 11.0f, 0.0f, CurveE::CHOICE, ModDestNames },
     { "mx8_amount", "Mod 8 Amount", "", -1.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    // 27.12.2026: the second body and the motion (PadLayer.h), oscillator 2's own table, the sub.
+    { "tone", "Second Body", "", 0.0f, static_cast<float>( PadToneCount - 1 ), 0.0f, CurveE::CHOICE, PadToneNames },
+    { "tone_mix", "Body Mix", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
+    { "tone_colour", "Body Colour", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },
+    { "tone_walk", "Body Walk", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },
+    { "tone_rate", "Body Walk Rate", "Hz", 0.01f, 2.0f, 0.06f, CurveE::LOG },
+    { "dust", "Dust", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "air", "Air", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "low", "Low", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "motion", "Motion", "", 0.0f, static_cast<float>( PadMotionCount - 1 ), 0.0f, CurveE::CHOICE, PadMotionNames },
+    { "motion_depth", "Motion Depth", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
+    { "motion_rate", "Motion Rate", "Hz", 0.02f, 8.0f, 0.2f, CurveE::LOG },
+    { "motion_tint", "Motion Tint", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
+    { "osc2_table", "Osc 2 Table", "", 0.0f, static_cast<float>( NumWaveTables ), 0.0f, CurveE::CHOICE,
+      SecondTableNames.data() },
+    { "osc2_position", "Osc 2 Position", "", 0.0f, 1.0f, 0.3f, CurveE::LINEAR },
+    { "sub", "Sub", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "sub_wave", "Sub Wave", "", 0.0f, 3.0f, 0.0f, CurveE::CHOICE, SubWaveNames },
+    { "sub_octave", "Sub Octave", "", 0.0f, 1.0f, 0.0f, CurveE::CHOICE, SubOctaveNames },
 };
 
 /**
@@ -524,10 +598,29 @@ const ParamDesc PianoParams[piano::COUNT] = {
     { "bark", "Bark", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },   // the electric pianos (26.12.2026)
     { "bell", "Bell", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
     { "ring", "Ring", "x", 0.3f, 3.0f, 1.2f, CurveE::LOG },
-    { "tremolo", "Tremolo", "", 0.0f, 1.0f, 0.3f, CurveE::LINEAR },
+    { "tremolo", "Tremolo", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
     { "trem_rate", "Tremolo Rate", "Hz", 0.2f, 10.0f, 3.5f, CurveE::LOG },
     { "tone", "Tone", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
-    { "drive", "Drive", "", 0.0f, 1.0f, 0.15f, CurveE::LINEAR },
+    { "drive", "Drive", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    // 27.12.2026 (KeysFinish.h): tone, drive and tremolo reach the acoustic pianos too; behind all of them a low pass and the
+    // pads' second body and motion.
+    { "cut", "Cut", "Hz", 200.0f, 18000.0f, 18000.0f, CurveE::LOG },
+    { "body_attack", "Body Attack", "ms", 5.0f, 4000.0f, 60.0f, CurveE::LOG },
+    { "body_release", "Body Release", "ms", 30.0f, 6000.0f, 900.0f, CurveE::LOG },
+    { "body_tone", "Second Body", "", 0.0f, static_cast<float>( PadToneCount - 1 ), 0.0f, CurveE::CHOICE,
+      PadToneNames },
+    { "body_tone_mix", "Body Mix", "", 0.0f, 1.0f, 0.35f, CurveE::LINEAR },
+    { "body_tone_colour", "Body Colour", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },
+    { "body_tone_walk", "Body Walk", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },
+    { "body_tone_rate", "Body Walk Rate", "Hz", 0.01f, 2.0f, 0.06f, CurveE::LOG },
+    { "body_dust", "Dust", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "body_air", "Air", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "body_low", "Low", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "body_motion", "Motion", "", 0.0f, static_cast<float>( PadMotionCount - 1 ), 0.0f, CurveE::CHOICE,
+      PadMotionNames },
+    { "body_motion_depth", "Motion Depth", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
+    { "body_motion_rate", "Motion Rate", "Hz", 0.02f, 8.0f, 0.2f, CurveE::LOG },
+    { "body_motion_tint", "Motion Tint", "", 0.0f, 1.0f, 0.5f, CurveE::LINEAR },
 };
 
 /** The string section (PLAN 5.9): six players a note, the bow at half Schelleng's upper force, the hall behind it. */
@@ -546,6 +639,9 @@ const ParamDesc StringsParams[strings::COUNT] = {
     { "room_send", "Room Send", "", 0.0f, 1.0f, 0.05f, CurveE::LINEAR },
     { "plate_send", "Plate Send", "", 0.0f, 1.0f, 0.1f, CurveE::LINEAR },
     { "hall_send", "Hall Send", "", 0.0f, 1.0f, 0.45f, CurveE::LINEAR },
+    { "tone", "Tone", "Hz", 400.0f, 16000.0f, 2400.0f, CurveE::LOG },
+    { "tremolo", "Tremolo", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "tremolo_rate", "Tremolo Rate", "Hz", 2.0f, 16.0f, 9.0f, CurveE::LOG },
     PARH_MOD_CORE( StringsModDestNames, 8.0f ),
 };
 
@@ -583,6 +679,11 @@ const ParamDesc BrassParams[brass::COUNT] = {
     { "room_send", "Room Send", "", 0.0f, 1.0f, 0.05f, CurveE::LINEAR },
     { "plate_send", "Plate Send", "", 0.0f, 1.0f, 0.1f, CurveE::LINEAR },
     { "hall_send", "Hall Send", "", 0.0f, 1.0f, 0.45f, CurveE::LINEAR },
+    { "tone", "Tone", "Hz", 500.0f, 16000.0f, 16000.0f, CurveE::LOG },
+    { "mute", "Mute", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "mute_hz", "Mute Tone", "Hz", 300.0f, 3000.0f, 1200.0f, CurveE::LOG },
+    { "growl", "Growl", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "octave", "Octave Below", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
     PARH_MOD_CORE( BrassModDestNames, 6.0f ),
 };
 
@@ -598,6 +699,11 @@ const ParamDesc TimpaniParams[timpani::COUNT] = {
     { "room_send", "Room Send", "", 0.0f, 1.0f, 0.05f, CurveE::LINEAR },
     { "plate_send", "Plate Send", "", 0.0f, 1.0f, 0.05f, CurveE::LINEAR },
     { "hall_send", "Hall Send", "", 0.0f, 1.0f, 0.4f, CurveE::LINEAR },
+    { "shell", "Open Shell", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "fall", "Pitch Fall", "st", 0.0f, 12.0f, 0.0f, CurveE::LINEAR },
+    { "rattle", "Rattle", "", 0.0f, 1.0f, 0.0f, CurveE::LINEAR },
+    { "rattle_hz", "Rattle Tone", "Hz", 800.0f, 7000.0f, 2500.0f, CurveE::LOG },
+    { "tone", "Tone", "Hz", 300.0f, 16000.0f, 16000.0f, CurveE::LOG },
     PARH_MOD_CORE( TimpaniModDestNames, 6.0f ),
 };
 

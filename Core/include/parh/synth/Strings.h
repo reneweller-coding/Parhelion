@@ -31,6 +31,11 @@
  * bridge forces, left and right by where they sit, each family levelled to the violins (a bass's bridge force is some
  * twenty times a violin's).
  *
+ * **The balance** (27.12.2026): the bridge hill stood 6 to 14 dB over the section's bands from 350 Hz to 1 kHz, half of a
+ * chord's energy lay over 2.3 kHz. The hill is a rise of a few decibels now, and what the bow's width, the fingers and the
+ * hall take off the top is a low pass over the section (tone, 2.4 kHz by default). The bow trembles by tremolo, every
+ * player at his own pace.
+ *
  * **Lanes** (Vec.h): the players run eight side by side (every lane its own string and bow, the friction solved with
  * selects), bit-identical to the scalar path; the envelopes, the noise and the bodies are scalar.
  * @author Rene Weller
@@ -179,6 +184,10 @@ private:
     float m_width = 0.8f;         ///< the width
     Svf   m_lowCut[2];            ///< the low cut, per channel
     float m_lowCutHz = 60.0f;     ///< the low cut, Hz
+    Svf   m_tone[2];              ///< the high cut, per channel
+    float m_toneHz = 2400.0f;     ///< the high cut, Hz
+    float m_tremolo = 0.0f;       ///< the bow's trembling, its depth
+    float m_tremoloHz = 9.0f;     ///< ... its rate, Hz
     // The modes, [mode][lane].
     float m_zr[StringModes][StringLanes] = {};        ///< the modes' states: real part
     float m_zi[StringModes][StringLanes] = {};        ///< ... imaginary part
@@ -228,6 +237,8 @@ private:
         double m_beta = 0.1;     ///< the bow point now
         float  m_peak = 0.0f;    ///< the bridge force's peak in this cell
         int    m_quiet = 0;      ///< cells it has been silent (it ends after a few)
+        double m_tremHz = 1.0;   ///< the player's own pace of the tremolo, a factor
+        double m_tremPh = 0.0;   ///< ... its phase, radians
         Rng    m_noise;          ///< its rosin noise stream
     };
     Lane  m_lane[StringLanes];                 ///< the lanes

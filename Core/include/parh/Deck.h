@@ -56,6 +56,7 @@
 #include "parh/synth/Brass.h"
 #include "parh/synth/Choir.h"
 #include "parh/synth/EPiano.h"
+#include "parh/synth/KeysFinish.h"
 #include "parh/synth/Piano.h"
 #include "parh/synth/Strings.h"
 #include "parh/synth/Timpani.h"
@@ -107,6 +108,15 @@ struct MeterSink
         }
     }
 };
+
+/**
+ * @brief Expands the library's tables the voices will read (WaveTableFile.h): those the parameters name now, and those a score
+ *        sets with its presets. Not on the audio thread: it decodes and allocates; a voice whose table is missing plays the
+ *        built-in one that stands in for it.
+ * @param[in] params  the parameters
+ * @param[in] score   the score, or null
+ */
+void ensureVoiceTables( const ParamStore &params, const Score *score );
 
 /** @brief One deck. */
 class Deck
@@ -284,6 +294,17 @@ public:
      * @param[in] on  true for the Quest's quality
      */
     void setQuest( bool on );
+    /**
+     * @brief The instruments alone, summed: no strip, no effect, no mix. For measuring how a synth sounds, and much faster.
+     * @param[in] on     true: dry
+     * @param[in] parts  which run, a bit each in the order of the preset banks: kick, sub, kit, bass, acid, the six poly synths,
+     *                   piano, strings, choir, brass, timpani, effects; the last the cloud, heard alone behind the pad
+     */
+    void setDry( bool on, unsigned parts = 0x1FFFFu )
+    {
+        m_dry = on;
+        m_dryParts = on ? parts : ~0u;
+    }
     /**
      * @brief The score it plays.
      * @return the score it plays
@@ -554,6 +575,7 @@ private:
     bool       m_electric = false;          ///< the piano part plays them
     float      m_epianoGain = 1.0f;         ///< their level
     Svf        m_epianoCut[2];              ///< their low cut, left and right
+    KeysFinish m_keysFinish;                ///< behind either: tone, drive, tremolo, the second body
     Ducker     m_pianoDuck;                 ///< the piano's pump
     Sends      m_pianoSends;                ///< the piano's sends
     /// The orchestra (PLAN 5.9): four instruments, each with its duck and sends, in BalPart order from Strings.
@@ -639,6 +661,8 @@ private:
     std::vector<float>      m_lateTrims;           ///< setLevelTrims: the corrections found while playing
     float                   m_balGain[BalParts] = {};     ///< (1 from prepare() on)
     float                   m_balTarget[BalParts] = {};   ///< the parts' gains of the track that plays now
+    bool                    m_dry = false;                ///< setDry
+    unsigned                m_dryParts = ~0u;             ///< setDry: the instruments that run
     bool                    m_watch = false;              ///< the loudest samples are kept (watchPeaks)
     MeterSink              *m_meter = nullptr;            ///< setMeterSink
     float                   m_kickPeak = 0.0f;            ///< the kick's loudest sample since watchPeaks(true)

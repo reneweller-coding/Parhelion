@@ -458,6 +458,11 @@ void Engine::mix( float *L, float *R, int n )
             }
         }
     }
+    if ( m_dry )
+    {
+        PARH_PROF_END( MIXER );
+        return;
+    }
     if ( m_live )
     {
         // The performer's master filter over the decks, then the throw of what is heard into the echo.

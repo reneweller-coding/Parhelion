@@ -28,6 +28,11 @@
  * the frequency): the mouth pressure grows with the note's frequency to the power 0.3.
  *
  * **The section**: three players a note (their tuning, onset and breath their own), up to six notes.
+ *
+ * **What a section does with it** (27.12.2026; a hundred settings of the model were too much alike): a mute in the bell
+ * (a resonance at mute_hz and one two and a half times over it, little besides: 700 Hz a cup, 1.2 kHz a straight one,
+ * 1.8 kHz a Harmon), every other player an octave lower (the trombones under the horns), the flutter tongue (growl) and
+ * the distance (tone, a low pass over the section). All off by default.
  * @author Rene Weller
  */
 #pragma once
@@ -110,6 +115,8 @@ public:
     void setClock( double beat, double beatsPerSample ) { m_mod.setClock( m_pos, beat, beatsPerSample ); }
 
 private:
+    /** @brief The mute's two resonances set to m_muteHz. */
+    void tuneMute();
     /**
      * @brief Note @p s's modulation now, onto its players.
      * @param[in] s  the note's slot
@@ -139,6 +146,9 @@ private:
         float              m_pan0 = 0.0f;        ///< where the player sits (the modulation moves from here; Phase 5b)
         double             m_target0 = 5000.0;   ///< the note's mouth pressure as it began
         double             m_f0 = 100.0;         ///< the note's pitch as it began, Hz
+        float              m_gain = 1.0f;        ///< his level: the players an octave lower have their own
+        double             m_growlHz = 25.0;     ///< his flutter tongue's rate, Hz
+        double             m_growlPhase = 0.0;   ///< ... its phase, radians
         float              m_out = 0.0f;         ///< the last sample that left the bell
         float              m_dc = 0.0f;          ///< the DC blocker's state
         std::vector<float> m_line;               ///< the outgoing wave's delay
@@ -165,6 +175,13 @@ private:
     float    m_vibratoCents = 6.0f;                 ///< the vibrato's depth, cents
     float    m_width = 0.6f;                        ///< the width
     float    m_lowCutHz = 50.0f;                    ///< the low cut, Hz
+    float    m_toneHz = 16000.0f;                   ///< the section's high cut, Hz (16 kHz: none)
+    float    m_mute = 0.0f;                         ///< how much of the bell the mute takes
+    float    m_muteHz = 1200.0f;                    ///< the mute's resonance, Hz
+    float    m_growl = 0.0f;                        ///< the flutter tongue's depth
+    float    m_octave = 0.0f;                       ///< the level of the players an octave lower
+    Svf      m_tone[2];                             ///< the high cut, per channel
+    Svf      m_muted[2][2];                         ///< the mute's two resonances, per channel
     Svf      m_lowCut[2];                           ///< the low cut, per channel
     Player   m_player[BrassNotes * BrassPlayers];   ///< the players, BrassPlayers per note
     int      m_notePitch[BrassNotes] = {};          ///< per note slot: its pitch

@@ -60,6 +60,22 @@ target_link_libraries(Parhelion
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
+# The wavetable library (27.12.2026, as Phosphene): beside the standalone, in the bundles' Contents/Resources. Until then it
+# was never shipped, and its 464 tables sounded as the six built-in ones.
+set(PARH_PACK "${CMAKE_SOURCE_DIR}/Core/data/library.phoswt")
+foreach(t Parhelion_Standalone Parhelion_VST3 Parhelion_AU Parhelion_LV2)
+    if(TARGET ${t})
+        set(dir "$<TARGET_FILE_DIR:${t}>")
+        if(t STREQUAL "Parhelion_VST3" OR t STREQUAL "Parhelion_AU" OR (APPLE AND t STREQUAL "Parhelion_Standalone"))
+            set(dir "${dir}/../Resources")
+        endif()
+        add_custom_command(TARGET ${t} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${dir}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PARH_PACK}" "${dir}/library.phoswt"
+            VERBATIM)
+    endif()
+endforeach()
+
 # Into bin/<preset> after every build (cmake/Family.cmake, 01.10.2026): the standalone and the VST3 bundle.
 family_bin(Parhelion_Standalone)
 family_bin(Parhelion_VST3 VST3)

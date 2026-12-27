@@ -32,6 +32,8 @@ endif()
 set(PARH_JUCE_TAG "9.0.1" CACHE STRING "JUCE git tag to fetch when no local checkout is found")
 option(PARH_AVX2 "Build the x86-64 core with AVX2 + FMA" ON)
 option(PARH_STATIC_RUNTIME "Link the MSVC runtime statically (for distribution)" OFF)
+# The distribution is what links the runtime statically: such a build knows no path of this machine's source tree.
+option(PARH_SHIP "A build for other machines: no path into this source tree inside the binaries" ${PARH_STATIC_RUNTIME})
 
 if(MSVC)
     add_compile_options(/MP)

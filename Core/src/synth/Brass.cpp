@@ -36,6 +36,8 @@ void Brass::prepare( double sampleRate, uint64_t seed )
     m_mod.prepare( sampleRate, mixSeed( seed, 0x4D4F44ull ) );   // "MOD"
     for ( Player &p : m_player ) p.m_line.assign( LineMax, 0.0f );
     for ( Svf &f : m_lowCut ) f.setQ( m_lowCutHz, 0.707f, static_cast<float>( m_sr ) );
+    for ( Svf &f : m_tone ) f.setQ( m_toneHz, 0.6f, static_cast<float>( m_sr ) );
+    tuneMute();
     reset();
 }
 
@@ -54,11 +56,33 @@ void Brass::update( const float *v )
         m_lowCutHz = v[brass::LOW_CUT];
         for ( Svf &f : m_lowCut ) f.setQ( m_lowCutHz, 0.707f, static_cast<float>( m_sr ) );
     }
+    m_growl = v[brass::GROWL];
+    m_octave = v[brass::OCTAVE];
+    m_mute = v[brass::MUTE];
+    if ( v[brass::TONE] != m_toneHz )
+    {
+        m_toneHz = v[brass::TONE];
+        for ( Svf &f : m_tone ) f.setQ( m_toneHz, 0.6f, static_cast<float>( m_sr ) );
+    }
+    if ( v[brass::MUTE_HZ] != m_muteHz )
+    {
+        m_muteHz = v[brass::MUTE_HZ];
+        tuneMute();
+    }
     m_mod.set( readModCore( v + brass::MOD_FIRST, BrassModDests, static_cast<int>( std::size( BrassModDests ) ) ) );
     for ( int s = 0; s < BrassNotes; ++s )
     {
         if ( !m_mod.targets( ModDestE::BRASSINESS ) ) m_noteBrass[s] = m_brassiness;
         if ( !m_mod.targets( ModDestE::VIB_DEPTH ) ) m_noteVib[s] = m_vibratoCents;
+    }
+}
+
+void Brass::tuneMute()
+{
+    for ( auto &c : m_muted )
+    {
+        c[0].setQ( m_muteHz, 1.8f, static_cast<float>( m_sr ) );
+        c[1].setQ( std::min( 2.5f * m_muteHz, 9000.0f ), 2.2f, static_cast<float>( m_sr ) );
     }
 }
 
@@ -106,6 +130,9 @@ void Brass::reset()
     }
     for ( bool &b : m_noteOn ) b = false;
     for ( Svf &f : m_lowCut ) f.m_ic1 = f.m_ic2 = 0.0f;
+    for ( Svf &f : m_tone ) f.m_ic1 = f.m_ic2 = 0.0f;
+    for ( auto &c : m_muted )
+        for ( Svf &f : c ) f.m_ic1 = f.m_ic2 = 0.0f;
     for ( int s = 0; s < BrassNotes; ++s )
     {
         m_noteBrass[s] = m_brassiness;
@@ -140,6 +167,9 @@ void Brass::noteOn( int pitch, float velocity, bool, double )
     m_noteOn[slot] = true;
     m_notePitch[slot] = pitch;
     m_noteAge[slot] = 0.0;
+    // The octave below takes a second player, and a note the bore still speaks at.
+    const bool below = m_octave > 0.01f && pitch >= 43;
+    const int  players = std::max( m_players, below ? 2 : 1 );
     for ( int k = 0; k < BrassPlayers; ++k )
     {
         Player            &p = m_player[slot * BrassPlayers + k];
@@ -147,13 +177,15 @@ void Brass::noteOn( int pitch, float velocity, bool, double )
         p = Player{};
         p.m_line = std::move( line );
         std::fill( p.m_line.begin(), p.m_line.end(), 0.0f );
-        if ( k >= m_players ) continue;
+        if ( k >= players ) continue;
+        const bool low = below && k % 2 == 1;
+        p.m_gain = low ? m_octave : 1.0f;
         p.m_on = true;
         p.m_held = true;
         p.m_note = slot;
         p.m_rng.seed( mixSeed( m_seed, ( static_cast<uint64_t>( m_counter++ ) << 4 ) + static_cast<uint64_t>( k ) ) );
         const double cents = 4.0 * p.m_rng.bipolar();
-        const double f0 = midiToHz( pitch ) * std::pow( 2.0, cents / 1200.0 );
+        const double f0 = midiToHz( low ? pitch - 12 : pitch ) * std::pow( 2.0, cents / 1200.0 );
         // The bell's low pass (its cut-off rises with the register) and the loop's delay for f0 (less the low pass's).
         const double fc = std::clamp( 4.0 * f0, 600.0, 4000.0 );
         p.m_bellA = std::exp( -2.0 * PiD * fc / m_sr );
@@ -173,6 +205,7 @@ void Brass::noteOn( int pitch, float velocity, bool, double )
         p.m_panL = std::cos( ( pan + 1.0f ) * Pi / 4.0f );
         p.m_panR = std::sin( ( pan + 1.0f ) * Pi / 4.0f );
         p.m_pan0 = pan;
+        p.m_growlHz = 23.0 + 5.0 * p.m_rng.uniform();
     }
     m_noteBrass[slot] = m_brassiness;
     m_noteVib[slot] = m_vibratoCents;
@@ -238,6 +271,11 @@ void Brass::process( float *L, float *R, int n )
                     swell *= fall;
                     p.m_released += dt;
                 }
+                if ( m_growl > 0.0f )
+                {
+                    swell *= 1.0 - 0.4 * static_cast<double>( m_growl ) * ( 1.0 - std::cos( p.m_growlPhase ) );
+                    p.m_growlPhase += 2.0 * PiD * p.m_growlHz * dt;
+                }
                 const double vib = 1.0 + ( std::pow( 2.0, m_noteVib[s] * std::sin( p.m_vibPhase ) / 1200.0 ) - 1.0 ) *
                                              std::clamp( ( t - 0.25 ) / 0.3, 0.0, 1.0 );
                 p.m_vibPhase += 2.0 * PiD * p.m_vibHz * dt;
@@ -295,7 +333,7 @@ void Brass::process( float *L, float *R, int n )
                 // What leaves the bell (the outgoing wave less what returns), steepened when loud, no constant part.
                 double bell = ( back - pMinus ) / 4000.0;
                 bell += static_cast<double>( m_noteBrass[s] ) * 1.5 * bell * std::fabs( bell );
-                const float o = static_cast<float>( bell * swell );
+                const float o = static_cast<float>( bell * swell ) * p.m_gain;
                 p.m_dc += 0.002f * ( o - p.m_dc );
                 p.m_out = o - p.m_dc;
                 outL += p.m_out * p.m_panL;
@@ -305,6 +343,26 @@ void Brass::process( float *L, float *R, int n )
             if ( !any ) m_noteOn[s] = false;
         }
         float lp, bp, hp;
+        if ( m_mute > 0.0f )
+        {
+            float *const out[2] = { &outL, &outR };
+            for ( int c = 0; c < 2; ++c )
+            {
+                const float x = *out[c];
+                m_muted[c][0].tick( x, lp, bp, hp );
+                float y = 0.12f * x + 1.6f * bp * m_muted[c][0].m_k;
+                m_muted[c][1].tick( x, lp, bp, hp );
+                y += 0.9f * bp * m_muted[c][1].m_k;
+                *out[c] = x + m_mute * ( y - x );
+            }
+        }
+        if ( m_toneHz < 15900.0f )
+        {
+            m_tone[0].tick( outL, lp, bp, hp );
+            outL = lp;
+            m_tone[1].tick( outR, lp, bp, hp );
+            outR = lp;
+        }
         m_lowCut[0].tick( outL * m_level, lp, bp, hp );
         L[i] = hp;
         m_lowCut[1].tick( outR * m_level, lp, bp, hp );
