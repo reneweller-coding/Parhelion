@@ -128,6 +128,7 @@ $vst3Dir = Get-ChildItem -Recurse (Join-Path $build "Plugin\Parhelion_artefacts"
 Copy-Item $standalone.FullName $stage
 Copy-Item -Recurse $vst3Dir.FullName $stage
 Copy-Item $render $stage
+Copy-Item (Join-Path $root "Core\data\library.phoswt") $stage   # the wavetables, beside the programs that read them
 # Parhelion Sets, the render app beside the instrument (Tools/renderapp).
 $sets = Get-ChildItem -Recurse (Join-Path $build "Tools\renderapp") -Filter ParhelionSets.exe | Select-Object -First 1
 if (-not $sets) { throw "no ParhelionSets.exe in the build" }
@@ -139,7 +140,8 @@ Copy-Item (Join-Path $root "README.md") (Join-Path $stage "README.txt")
 Copy-Item (Join-Path $root "docs\RELEASE_NOTES.md") (Join-Path $stage "RELEASE_NOTES.txt")
 
 # 5. Check: the files, and no dependency on the dynamic MSVC or Intel runtime.
-$expected = @("Parhelion.exe", "parh_render.exe", "ParhelionSets.exe", "Parhelion.vst3", "Parhelion-Manual.pdf", "parhelion.ico", "LICENSE.txt", "README.txt", "RELEASE_NOTES.txt")
+$expected = @("Parhelion.exe", "parh_render.exe", "ParhelionSets.exe", "Parhelion.vst3", "Parhelion-Manual.pdf", "parhelion.ico", "LICENSE.txt", "README.txt", "RELEASE_NOTES.txt",
+              "library.phoswt", "Parhelion.vst3\Contents\Resources\library.phoswt")
 foreach ($f in $expected) { if (-not (Test-Path (Join-Path $stage $f))) { throw "missing in the stage: $f" } }
 $dumpbin = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($dumpbin) {

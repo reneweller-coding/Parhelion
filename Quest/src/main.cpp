@@ -57,9 +57,11 @@
  *   quality=desktop     everything (default here: quest, PLAN 10: fewer unison oscillators, voices and players)
  *   knobs=compose.key=D;set.dramaturgy=Sunrise     any knobs, repeatable
  * @endcode
+ * The wavetable library rides in the APK and is unpacked once; a `library.phoswt` beside `parh.cfg` is used instead.
  * @author Rene Weller
  */
 
+#include <android/asset_manager.h>
 #include <android/log.h>
 #include <android_native_app_glue.h>
 #include <EGL/egl.h>
@@ -96,6 +98,7 @@
 #include "parh/compose/Composer.h"
 #include "parh/compose/Set.h"
 #include "parh/compose/Style.h"
+#include "parh/synth/WaveTableFile.h"
 
 /** @brief An info line in the Android log, tag "Parhelion" (printf style). */
 #define LOGI( ... ) __android_log_print( ANDROID_LOG_INFO, "Parhelion", __VA_ARGS__ )
@@ -386,6 +389,112 @@ Config readConfig( const char *dir )
     LOGI( "config: mute %d, seed %llu, set %.0f min", c.m_mute ? 1 : 0, static_cast<unsigned long long>( c.m_seed ),
           c.m_setMinutes );
     return c;
+}
+
+// ---------------------------------------------------------------- shipped resources
+
+/** @brief The wavetable library (27.12.2026): an APK asset here, a file beside the program on a desktop. */
+constexpr const char *WaveTablePack = "library.phoswt";
+
+/**
+ * @brief Puts one shipped resource where the core can open it, and returns that directory.
+ *
+ * The core opens its resources with `fopen` (WaveTableFile.cpp), and an asset inside an
+ * APK has no file name at all: it is a deflated member of a zip that only `AAssetManager` can reach.
+ * So the asset is unpacked once, into the app's own private directory, and *that* is what
+ * `setWaveTableSearchPath()` is given. It happens on the first start;
+ * afterwards the copy is recognised by its length and nothing is written.
+ *
+ * `<externalDataPath>` wins when it holds a file of that name, which is the rule `parh.cfg` already
+ * follows: `adb push` is then all it takes to try another selection on the
+ * device without building an APK for it.
+ *
+ * A missing file is not an error -- the engine has its six built-in tables (WaveTableFile.h) and the
+ * composer has the Markov model and the pattern families (Model.h) -- but it is logged, because
+ * silence about it is exactly how a shipped app ends up quietly playing something else.
+ * @param[in,out] assets       the APK's asset manager, or null
+ * @param[in]     internalDir  `internalDataPath`, where an unpacked copy is kept
+ * @param[in]     externalDir  `externalDataPath`, searched first
+ * @param[in]     name         the bare file name, e.g. `library.phoswt`
+ * @param[in]     what         what to call it in the log
+ * @return the directory to hand the core, or empty when there is no such file anywhere
+ */
+std::string prepareAsset( AAssetManager *assets, const char *internalDir, const std::string &externalDir,
+                          const char *name, const char *what )
+{
+    if ( !externalDir.empty() )
+    {
+        const std::string p = externalDir + "/" + name;
+        if ( FILE *f = std::fopen( p.c_str(), "rb" ) )
+        {
+            std::fclose( f );
+            LOGI( "%s: %s (pushed to the device)", what, p.c_str() );
+            return externalDir;
+        }
+    }
+    if ( assets == nullptr || internalDir == nullptr )
+    {
+        LOGE( "%s: no asset manager", what );
+        return {};
+    }
+    AAsset *a = AAssetManager_open( assets, name, AASSET_MODE_STREAMING );
+    if ( a == nullptr )
+    {
+        LOGE( "%s: the APK carries no %s", what, name );
+        return {};
+    }
+    const off64_t     want = AAsset_getLength64( a );
+    const std::string out = std::string( internalDir ) + "/" + name;
+    // An unpacked copy of the same length is taken as it is. The length is the whole check on
+    // purpose: the reader refuses a broken file and says why (a truncated one is what a first start
+    // that was killed halfway leaves behind), and the unpacking below writes a `.part` and renames
+    // it, so a half-written file never carries the final name in the first place.
+    long have = -1;
+    if ( FILE *f = std::fopen( out.c_str(), "rb" ) )
+    {
+        std::fseek( f, 0, SEEK_END );
+        have = std::ftell( f );
+        std::fclose( f );
+    }
+    if ( have != static_cast<long>( want ) )
+    {
+        const std::string tmp = out + ".part";
+        FILE             *f = std::fopen( tmp.c_str(), "wb" );
+        if ( f == nullptr )
+        {
+            AAsset_close( a );
+            LOGE( "%s: cannot write %s", what, tmp.c_str() );
+            return {};
+        }
+        std::vector<char> buf( 64 * 1024 );
+        bool              ok = true;
+        for ( ;; )
+        {
+            const int n = AAsset_read( a, buf.data(), buf.size() );
+            if ( n < 0 )
+            {
+                ok = false;
+                break;
+            }
+            if ( n == 0 ) break;
+            if ( std::fwrite( buf.data(), 1, static_cast<size_t>( n ), f ) != static_cast<size_t>( n ) )
+            {
+                ok = false;
+                break;
+            }
+        }
+        std::fclose( f );
+        if ( !ok || std::rename( tmp.c_str(), out.c_str() ) != 0 )
+        {
+            std::remove( tmp.c_str() );
+            AAsset_close( a );
+            LOGE( "%s: unpacking %s failed", what, name );
+            return {};
+        }
+        LOGI( "%s: unpacked %lld bytes to %s", what, static_cast<long long>( want ), out.c_str() );
+    }
+    AAsset_close( a );
+    return internalDir;
 }
 
 // ---------------------------------------------------------------- the track player
@@ -1499,6 +1608,11 @@ public:
     {
         m_dataDir = m_app->activity->externalDataPath ? m_app->activity->externalDataPath : "";
         m_config = readConfig( m_dataDir.c_str() );
+        // Before the composer thread prepares an engine: that loads the library.
+        const std::string tables = prepareAsset( m_app->activity->assetManager, m_app->activity->internalDataPath,
+                                                 m_dataDir, WaveTablePack, "wavetables" );
+        if ( !tables.empty() ) setWaveTableSearchPath( tables );
+        setWaveTableBudgetBytes( static_cast<size_t>( 192 ) << 20 );   // (the desktop: 400 MB)
         // The cue bridge, off unless parh.cfg names a host: a visualiser that is not there changes nothing.
         if ( !m_config.m_oscHost.empty() )
         {

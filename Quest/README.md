@@ -27,8 +27,8 @@ adb install -r bin\quest\ParhelionQuest.apk
 ```
 
 Needs NDK r27 (`C:\Android-Buildtools\sdk\ndk\27.2.12479018`), build-tools 34, platform android-34 and JDK 17 -- the
-parameters at the top of `build_apk.ps1`. No Gradle and no ninja. The APK is 6.8 MB: Parhelion ships no data, every
-sound is synthesised.
+parameters at the top of `build_apk.ps1`. No Gradle and no ninja. The APK carries the
+wavetable library (23 MB before compression, since 27.12.2026), which the app unpacks on its first start.
 
 Built on 30.09.2026 without a headset attached: it compiles and links for arm64 without a warning and the APK is signed,
 but it has not run on a device yet. The core's NEON path, compiled for arm64 by the NDK, passed the vector test bit for

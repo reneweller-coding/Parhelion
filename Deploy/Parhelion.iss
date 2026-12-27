@@ -88,6 +88,7 @@ Type: files;          Name: "{app}\Parhelion-Manual.pdf"
 
 [Files]
 Source: "{#Stage}\Parhelion.exe";          DestDir: "{app}";                 Flags: ignoreversion; Components: standalone
+Source: "{#Stage}\library.phoswt";         DestDir: "{app}";                 Flags: ignoreversion; Components: standalone render sets
 Source: "{#Stage}\parhelion.ico";          DestDir: "{app}";                 Flags: ignoreversion; Components: standalone
 Source: "{#Stage}\README.txt";             DestDir: "{app}";                 Flags: ignoreversion isreadme; Components: standalone
 Source: "{#Stage}\RELEASE_NOTES.txt";      DestDir: "{app}";                 Flags: ignoreversion; Components: standalone

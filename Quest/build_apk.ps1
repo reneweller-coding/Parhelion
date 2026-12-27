@@ -43,7 +43,12 @@ New-Item -ItemType Directory -Force $libDir | Out-Null
 Copy-Item (Join-Path $build "libparhquest.so") $libDir -Force
 Copy-Item (Join-Path $root "ThirdParty\openxr-loader\prefab\modules\openxr_loader\libs\android.arm64-v8a\libopenxr_loader.so") $libDir -Force
 
-# 3. no assets: Parhelion opens no data files, every sound is synthesised.
+# 3. assets: the wavetable library, which the app unpacks on its first start (src\main.cpp, prepareAsset). Until 27.12.2026
+#    it was not shipped, and its 464 tables sounded as the six built-in ones.
+$assets = Join-Path $out "assets"
+if (Test-Path $assets) { Remove-Item -Recurse -Force $assets }
+New-Item -ItemType Directory -Force $assets | Out-Null
+Copy-Item (Join-Path $root "Core\data\library.phoswt") $assets -Force
 
 # 4. resources (the launcher icon at five densities) -> compiled, then the manifest -> base.apk (no code)
 $resZip = Join-Path $out "res.zip"
@@ -52,7 +57,7 @@ if (Test-Path $resZip) { Remove-Item $resZip -Force }
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 $base = Join-Path $out "base.apk"
 if (Test-Path $base) { Remove-Item $base -Force }
-& (Join-Path $bt "aapt2.exe") link -o $base --manifest (Join-Path $quest "AndroidManifest.xml") -R $resZip -I $androidJar --min-sdk-version 29 --target-sdk-version 32 --version-code $versionCode --version-name $versionName --replace-version
+& (Join-Path $bt "aapt2.exe") link -o $base --manifest (Join-Path $quest "AndroidManifest.xml") -R $resZip -A $assets -I $androidJar --min-sdk-version 29 --target-sdk-version 32 --version-code $versionCode --version-name $versionName --replace-version
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 # 5. add the libraries (jar keeps the zip valid; extractNativeLibs=true allows compressed .so)
