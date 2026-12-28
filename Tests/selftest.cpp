@@ -1107,6 +1107,81 @@ void testComposer()
 }
 
 /**
+ * The groove (28.12.2026): the kit's accents are heard and differ from track to track, the conga's figure is one, two or four
+ * bars long, the sub plays where a rolling bass strikes, and all of it stays on the grid (docs/PLAN.md 2.3: no swing).
+ */
+void testGroove()
+{
+    auto          p = std::make_unique<ParamStore>();
+    int           tracks = 0, flat = 0, offGrid = 0, rolling = 0, sparse = 0, returns[5] = {};
+    std::set<int> hats;
+    for ( int st = 0; st < 5; ++st )
+        for ( uint64_t seed = 1; seed <= 12; ++seed )
+        {
+            const StyleProfile &prof = styleProfile( static_cast<StyleE>( st ) );
+            TrackRequest        req;
+            req.m_profile = &prof;
+            const Score s = composeTrack( *p, seed, req, nullptr, std::string(), nullptr );
+            // Per bar: the conga's strokes, the bass's and the sub's as masks; the closed hat's loudest and softest place.
+            std::map<int, unsigned> conga, bass, sub;
+            float                   place[4] = {};
+            for ( const NoteEvent &n : s.m_notes )
+            {
+                const double   at = n.m_beat * 4.0;
+                const long     step = std::lround( at );
+                const int      bar = static_cast<int>( step / 16 );
+                const unsigned bit = 1u << ( step % 16 );
+                const int      lane = laneOf( n.m_part );
+                if ( ( lane >= 0 && n.m_pitch != 38 ) || n.m_part == PartE::BASS || n.m_part == PartE::SUB )
+                    offGrid += std::fabs( at - static_cast<double>( step ) ) > 1e-6;
+                if ( lane >= 0 && n.m_pitch == 63 ) conga[bar] |= bit;
+                if ( lane >= 0 && n.m_pitch == 42 ) place[step % 4] = std::max( place[step % 4], n.m_velocity );
+                if ( n.m_part == PartE::BASS ) bass[bar] |= bit;
+                if ( n.m_part == PartE::SUB ) sub[bar] |= bit;
+            }
+            float lo = 1.0f, hi = 0.0f;
+            for ( float v : place )
+                if ( v > 0.0f )
+                {
+                    lo = std::min( lo, v );
+                    hi = std::max( hi, v );
+                }
+            ++tracks;
+            const float span = KitDbPerDecade * std::log10( hi / lo );
+            flat += span < 3.0f;
+            hats.insert( static_cast<int>( std::lround( span ) ) );
+            // The bars after which the conga's figure comes back.
+            for ( int lag : { 1, 2, 4 } )
+            {
+                int same = 0, pairs = 0;
+                for ( const auto &[bar, mask] : conga )
+                    if ( const auto other = conga.find( bar + lag ); other != conga.end() )
+                    {
+                        ++pairs;
+                        same += other->second == mask;
+                    }
+                if ( pairs < 8 || same * 10 < pairs * 9 ) continue;
+                ++returns[lag];
+                break;
+            }
+            // Three strokes in a beat: the sub has them all.
+            for ( const auto &[bar, mask] : bass )
+                if ( const auto under = sub.find( bar ); under != sub.end() && ( mask & 0xEEEEu ) == 0xEEEEu )
+                {
+                    ++rolling;
+                    sparse += ( under->second & 0xEEEEu ) != 0xEEEEu;
+                }
+        }
+    check( flat * 10 <= tracks && hats.size() >= 6, "the closed hat has accents, in every track its own",
+           fmt( "%d of %d under 3 dB, %zu different spans", flat, tracks, hats.size() ) );
+    check( returns[1] > 2 && returns[2] > 2 && returns[4] > 2, "the conga's figure is one, two or four bars long",
+           fmt( "%d, %d, %d tracks", returns[1], returns[2], returns[4] ) );
+    check( rolling > 100 && sparse == 0, "the sub rolls with the bass",
+           fmt( "%d of %d bars without", sparse, rolling ) );
+    check( offGrid == 0, "the kit, the bass and the sub stay on the grid", fmt( "%d notes off it", offGrid ) );
+}
+
+/**
  * The Leveler (Leveler.h) on a composed Uplifting track: the drop at the style's target within half a dB, the breakdown
  * under it by the style's gap within 0.6 LU, the lead within its window against the kick.
  */
@@ -4380,6 +4455,7 @@ const TestSection Sections[] = {
     { "testPlanner", testPlanner },
     { "testHarmony", testHarmony },
     { "testComposer", testComposer },
+    { "testGroove", testGroove },
     { "testLeveler", testLeveler },
     { "testCorpus", testCorpus },
     { "testMemo", testMemo },

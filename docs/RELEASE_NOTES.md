@@ -1,5 +1,14 @@
 # Parhelion release notes
 
+## Unreleased
+
+**More groove** (28.12.2026). Measured against trance loops, fifty drum kits and the drums of 260 transcribed pieces. The
+strokes of the closed hat used to lie 2 dB apart, those of the conga 1; now they lie about 10 apart, with accents of their
+own in every track. The conga plays figures of one, two or four bars, with soft strokes between the full ones, and can join
+the shaker. Soft claps come more often. The sub used to play the off-beat alone; now it rolls with the bass, so the low end
+no longer drops out before the kick. The arpeggio leans off the beat instead of hiding under the kick. The beat itself stays
+straight: trance does not swing, and the numbers agree. The same seed therefore sounds different from 1.4.0.
+
 ## 1.4.0 (28.12.2026): every sound new, warmer pads and leads, tracks that open
 
 **Pieces that open, and bring something new** (25.12.2026). Measured on 155 transcribed trance pieces, ours repeated

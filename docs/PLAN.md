@@ -23,6 +23,47 @@ aus einer im Dokument zitierten Quelle, **[A]** daraus abgeleitet, **[I]** infer
 gemessen. Was dieser Plan neu vorschlägt, ist [I], bis es gemessen ist.
 
 
+## Groove: Akzente, längere Figuren, ein Sub, der mitrollt (28.12.2026)
+
+Auftrag des Nutzers: Trance soll deutlich mehr grooven. Erst gemessen (15 Stücke bei 138 BPM, drei Seeds je Profil, Mix,
+Spuren und MIDI), dann geändert. Verglichen mit Trance-Loops aus gekauften Paketen (je 20 Hat-, Top- und Schlagzeug-Loops, 10
+Bass-Loops, 25 gemischte Achttakter), 50 Trance-Drum-Kits als MIDI und dem Schlagzeug von 260 transkribierten Stücken,
+alles nur als Statistik. Nicht gehört.
+
+- **Swing: keiner, jetzt belegt.** Von 133 transkribierten Stücken ab 129 BPM mit Schlägen auf ungeraden Sechzehnteln
+  spielen zwei sie später (beide von Scooter), von 27 langsameren vier, und die sind House. In den Hat-, Top- und
+  Schlagzeug-Loops messen sie 2,5 ms später bei 109 ms je Sechzehntel; unsere eigenen, geraden Renders messen 0 bis
+  7 ms. Die Regel aus 2.3 bleibt, auch für Progressive und Deep.
+- **Hats.** Der Kit nahm die Velocity als Amplitude: Die Schläge der geschlossenen Hat lagen 2,3 dB auseinander, die der
+  Conga 1,2. Jetzt sind es 36 dB je Zehnfachem (`KitDbPerDecade`, wie in Totality), und die Hat hat je Stück eigene
+  Akzente auf den vier Sechzehnteln, gezogen aus den Quartilen der Loops: gegen den Offbeat 4,5 bis 10 dB leiser auf dem
+  Schlag, 8 bis 15 auf dem zweiten, 3 bis 10 auf dem letzten Sechzehntel. Die Spanne ist 9,7 dB. Über die vier Schläge
+  bleibt der Akzent gleich, wie in den Loops (Unterschied dort 0,2 bis 0,6 dB).
+- **Percussion.** 57 von 100 Figuren der Kits sind zwei oder vier Takte lang, unsere waren meist einen lang. Die Conga hat jetzt
+  Frage und Antwort über einen, zwei oder vier Takte, mit vollen und leisen Schlägen (11 dB); sie kann den Shaker
+  begleiten (ein Kit hat zwei Loops zugleich). Ungerade Längen (3, 6, 12, 13) hat keiner der 223 Loops mit erkennbarer
+  Periode: nicht eingebaut.
+- **Leise Claps** kamen nur in jedem achten Takt; jetzt in jedem zweiten, vierten oder achten, auch um die Drei herum.
+- **Sub.** Er spielte nur den Offbeat, auch wenn der Bass Sechzehntel rollte. Zwischen 40 und 150 Hz lag der Mix im letzten
+  Sechzehntel vor der Kick 13 bis 17 dB unter ihr, in den gemischten Loops 7. Jetzt spielt er den Rhythmus der Bassfigur
+  auf dem Grundton; je mehr Schläge, desto leiser. Unter der 303 (Acid) bleibt es beim Alten.
+- **Bass.** Von drei Schlägen hintereinander sind die äußeren lauter als der mittlere (Loops 2,6 dB, jetzt 2,2; vorher
+  war es umgekehrt).
+- **Arp und Pluck.** Der Arp betonte jeden Schlag, unter der Kick und ihrem Duck. Seine Akzente liegen jetzt so, wie in 562
+  schnellen Linien die hohen Töne liegen: zur Hälfte neben dem Schlag, zu einem Drittel in Dreiergruppen, zu einem
+  Sechstel auf dem Schlag. Der Pluck betont den Ton nach einer Lücke.
+- **Ergebnis** (Drops, dieselben zwei Seeds; 40 bis 150 Hz im letzten Sechzehntel gegen die lauteste Stelle des Schlags,
+  Loops -7 dB): Uplifting -14,2 → -9,9, Progressive -13,6 → -9,3, Dream House -18,5 → -12,2, Deep -12,9 → -10,0, Acid
+  unverändert -13,0. Der Anteil von 20 bis 60 Hz steigt in Progressive von 0,28 und 0,45 auf 0,34 und 0,52 (Platten 0,03
+  bis 0,36); das zweite Stück lag schon vorher darüber.
+- **Offen.** Die Mitten (300 bis 2000 Hz) stehen nach der Kick tiefer unter dem Ende des Schlags als auf den Platten:
+  Progressive 6,5 dB (Platten 1,5), Uplifting 3,5 (keine Senke), Acid und Deep 3,2 (0,4 und keine). Das war vorher so; der
+  lautere letzte Bassschlag macht es etwa 1 dB tiefer. Ob der Pump flacher werden soll, ist eine Frage fürs Ohr.
+- Nebenbei gefunden, nicht behoben: Derselbe alte Code klingt je nach Compiler verschieden. In Dream House, Seed 23, ist der
+  Pluck im Intro mit MSVC 4 dB leiser als mit icx; `soundcheck` meldet deshalb mit einem MSVC-Build genau diese Spur
+  (-8,9 statt -5,0 LU). Alle übrigen Pegel liegen in ihren Grenzen, die Sollwerte bleiben.
+- Test: `testGroove`.
+
 ## Neue Klänge: jedes Preset ein eigener Entwurf (27.12.2026)
 
 Auftrag des Nutzers: Presets reparieren statt überspringen, mehr Vielfalt vor allem bei den Pads, alle Synths prüfen,
@@ -1029,7 +1070,9 @@ natürliches Moll, den emotionalen Breakdown mit Melodie und das Pumpen des Side
 - Global 90 bis 145 BPM; Profilbereiche in 2.1. Deep/Ambient kennt eine Variante ohne Beat (dann ist das Tempo nur das
   Raster der Phrasen und der Delays).
 - **Gerade quantisiert, kein Swing**: Humanisierung nur über Velocity und Akzent, nie über Timing (Dok. 3). Das ist eine
-  harte Regel und der Unterschied zu Totality, dessen Rack Swing und Mikro-Timing hat.
+  harte Regel und der Unterschied zu Totality, dessen Rack Swing und Mikro-Timing hat. Am 28.12.2026 geprüft [M]: Von 133
+  transkribierten Stücken ab 129 BPM swingen zwei, von 27 langsameren vier House-Stücke, von 50 Hat-Figuren aus
+  Trance-Kits drei.
 - Alle Sektionslängen Vielfache von 8, meist 16 oder 32 Takte; Sektionswechsel auf 16- oder 32-Takt-Linien (Dok. 6).
 
 ### 2.4 Der Groove (Dok. 3)
@@ -1042,11 +1085,11 @@ von Mustern mit Wahrscheinlichkeiten und die Regeln, wann sie wechseln.
 |---|---|---|
 | Kick | Viertel | fehlt in Breakdown, Mini-Break (1 Takt) und im leeren Takt vor dem Drop |
 | Bass | Offbeat-Achtel ("dun-dun-dun"), rolling 16tel-Offbeat (K-B-B-B), Gallop (Achtel plus zwei 16tel), sustained/walking mit Synkopen auf "und" von 2 und 4, 303-Sequenz | zwei bis drei Linien parallel: Sinus-Sub, Mid-Bass mit Charakter, gelegentlich eine Achtellinie eine Oktave höher |
-| Closed Hat | 16tel oder Achtel mit Akzentmuster | |
+| Closed Hat | 16tel oder Achtel mit Akzentmuster | Akzent einen Schlag lang, je Stück eigene Pegel [M, 28.12.2026] |
 | Open Hat | Offbeat-Achtel (das "tsss") | |
 | Clap/Snare | 2 und 4 | |
 | Ride | Achtel oder Viertel im Drop | |
-| Percussion | Shaker, Conga, Tambourine als Loops | alle 8 Takte hinzu oder weg |
+| Percussion | Shaker, Conga, Tambourine als Loops | alle 8 Takte hinzu oder weg; Figuren einen, zwei oder vier Takte lang, nie ungerade [M, 28.12.2026] |
 | Übergänge | Snare-Roll, der sich von Vierteln über Achtel und 16tel zu 32teln verdichtet; Crash auf Takt 1 jeder 8er- oder 16er-Phrase; Reverse-Cymbal in den letzten ein bis zwei Takten vor einem Wechsel; ein bis zwei Zählzeiten Stille unmittelbar vor dem Drop | |
 
 Je Profil (Dok. 3, Tabelle): Deep/Ambient weiche Kick, oft nur Sub, Shaker statt Hats; Progressive runde Kick, groovige

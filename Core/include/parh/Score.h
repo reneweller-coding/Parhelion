@@ -94,6 +94,11 @@ constexpr int laneOf( PartE part )
     return i >= 0 && i < 12 ? i : -1;
 }
 /**
+ * @brief The loudness of a kit hit over its velocity, dB per tenfold (28.12.2026): SFZ and DLS instruments take 40. Until then
+ *        the velocity was the amplitude itself, 20 dB, and an accent of the hats stood 2 to 5 dB over their other strokes.
+ */
+constexpr float KitDbPerDecade = 36.0f;
+/**
  * @brief The polyphonic instance of @p part (PolyInstance order), or -1.
  * @param[in] part  the part
  * @return its polyphonic instance, or -1

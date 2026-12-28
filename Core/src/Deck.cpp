@@ -28,6 +28,15 @@ namespace
 {
 constexpr float BassMinCut = 60.0f;   ///< the mid-bass's lowest low cut: under it only the kick and the sub
 constexpr float GlueMix = 0.35f;      ///< the glue in parallel (PLAN 7.4)
+/**
+ * @brief The amplitude of a kit hit at @p velocity: KitDbPerDecade about 0.7, which stays as loud as it was.
+ * @param[in] velocity  0 .. 1
+ * @return the amplitude, 0 .. 1
+ */
+float kitAmplitude( float velocity )
+{
+    return std::min( 1.0f, 0.7f * std::pow( std::max( 0.0f, velocity ) / 0.7f, KitDbPerDecade / 20.0f ) );
+}
 /** The rooms' makeup: the FDN and the plate return quietly (Totality: +22 dB for its room at sends of 0.25 to 0.4). The
  *  returns' knobs sit on top; [I] until the reference measurement (PLAN 13.4). */
 constexpr float  RoomMakeupDb = 0.0f;
@@ -1016,7 +1025,7 @@ void Deck::dispatchPlayed( const Ev &e )
         }
         const int lane = laneOf( part );
         if ( lane >= 0 && !muted( m_laneIsHat[lane] ? perform::MUTE_HATS : perform::MUTE_PERC ) )
-            m_kit.trigger( lane, e.m_velocity, e.m_shift, e.m_late );
+            m_kit.trigger( lane, kitAmplitude( e.m_velocity ), e.m_shift, e.m_late );
         return;
     }
     }

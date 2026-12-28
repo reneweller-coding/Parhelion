@@ -1076,6 +1076,11 @@ void writeArp( const MelodyContext &c, uint64_t seed, bool slow )
                            slow || r.uniform() < 0.7f ? first.m_mask : drawRhythmOf( ArpRhythms, r ) };
     const int    main = secondFormBar( plan );
     const double step = slow ? 0.5 : 0.25;
+    // Where it leans (28.12.2026): on every beat until then, under the kick and its duck. In 562 running lines of trance the
+    // high notes lie off the beat in half, in threes in a third and on the beat in a sixth.
+    static const uint16_t Leans[5] = { 0x4444, 0xAAAA, 0x5249, 0x4949, 0x1111 };   // and; e, a; 333322; 332 twice; beat
+    static const float    LeanWeights[5] = { 0.27f, 0.2f, 0.19f, 0.18f, 0.16f };
+    const uint16_t        lean = slow ? uint16_t{ 0x5555 } : Leans[drawWeighted( LeanWeights, 5, r.uniform() )];
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         if ( plan.at( bar, LayerE::ARP ) == LayerStateE::OFF ) continue;
@@ -1108,8 +1113,9 @@ void writeArp( const MelodyContext &c, uint64_t seed, bool slow )
         for ( int s = 0; s < n; ++s )
         {
             if ( !slow && ( ( form.m_mask >> s ) & 1u ) == 0 ) continue;
+            const bool accent = ( ( lean >> s ) & 1u ) != 0;
             c.note( 4.0 * bar + step * s, step * 0.5, PartE::ARP, seq[static_cast<size_t>( slow ? s : k ) % seq.size()],
-                    s % ( slow ? 2 : 4 ) == 0 ? 0.85f : 0.6f );
+                    accent ? 0.9f : 0.55f, 0, accent && !slow );
             ++k;
         }
     }
@@ -1161,7 +1167,9 @@ void writePluck( const MelodyContext &c, uint64_t seed )
             // Until 03.12.2026 it was a whole tone up whatever the scale: the root of the minor v went to its major
             // ninth (F#5 over E minor in A Aeolian), out of the key (harmony_check: pluck 3.5 % chromatic).
             if ( bar % 4 == 3 && static_cast<int>( k ) == surpriseAt ) p = scaleAbove( h, bar, p );
-            c.note( 4.0 * bar + 0.25 * rhythm[k], 0.22, PartE::PLUCK, p, k == 0 ? 0.9f : 0.72f );
+            // (The first stroke and every one after a gap lead.)
+            const bool leads = k == 0 || rhythm[k] - rhythm[k - 1] >= 3;
+            c.note( 4.0 * bar + 0.25 * rhythm[k], 0.22, PartE::PLUCK, p, leads ? 0.9f : 0.68f );
         }
     }
 }
