@@ -16,6 +16,9 @@ circles, or after a false arrival: one kick and one crash where everybody expect
 **A Rhodes and a Wurlitzer** (26.12.2026). Two electric pianos in the piano's place, with 512 presets of their own: about four in
 ten Deep tracks now have one, held in the breakdowns and off the beat in the grooves, and now and then a Progressive one.
 
+**A piano with even keys** (28.12.2026). In 1.3.0 and 1.3.1 some neighbouring keys of the pianos lay up to 4.5 dB apart, most
+of all on the Baby Grand. Now it is 2 dB at the most.
+
 **Loops that answer** (26.12.2026). After the research on what listeners like in uplifting trance (Agres, Herremans, Bigo and
 Conklin 2017), many tracks now answer their four chords with other ones from the main drop on. In some of the silences before
 a drop the lead picks itself up alone, two or three notes into its first one. Keys are spread more evenly over the twelve tones.
