@@ -173,9 +173,9 @@ breaks and the Perform page's throw send into.
 Every synth has 1024 to 2176 factory presets: the kick, the sub, the kit (by role), the bass, the 303, each of the six voices
 of the supersaw synthesiser (lead, counter, pluck, arp, pad, stab), the piano, the strings, the choir, the brass, the
 timpani, the effects and the grain cloud -- 18 banks, 31 872 sounds. Each bank has sixteen to thirty-four groups -- "Anthem Supersaw",
-"Classic 303", "Gated Pad", "Concert Grand" -- and each group sixty-four presets on an eight by eight grid: the
-rows an adjective from dark to bright, the columns a noun of the group's own, so the name tells where on the grid a
-sound lies. A preset is the sound with its modulation, not the mix: levels, sends, the pump and the notes stay where
+"Classic 303", "Gated Pad", "Concert Grand" -- and each group sixty-four presets, each a design of its own.
+They lie on an eight by eight grid: the rows an adjective from dark to bright, the columns a noun of the group's own,
+from the stillest to the most moving, so the name tells where on the grid a sound lies. A preset is the sound with its modulation, not the mix: levels, sends, the pump and the notes stay where
 the mix and the composer put them. Each preset's loudness against the default sound was measured, and the composer
 trims it by that amount.
 
@@ -275,6 +275,13 @@ saws, the detune curve and the mix of the original), virtual analogue, FM or a w
 models, an amplitude and a filter envelope, the trance gate (the classic patterns and their sixteenth-note masks), a
 tempo delay, sends into the room, the plate and the hall, and the modulation block. The page shows one voice at a
 time; the voice buttons switch between them.
+
+The second layer lies behind the oscillators: Second Body chooses one of fifteen soft spectra -- strings, choir, monks,
+organ, pipes, glass, hollow, octaves, brass, breath, abyss, nebula, overtone, fantasia, reeds --, Body Mix blends it in,
+Body Colour goes from its dark to its bright frame, and Body Walk lets every key wander between the two. Dust breaks the
+tone into grains, Air adds breath, Low a sine under the lowest note. Motion goes over all of it: Ensemble, Phaser,
+Flanger, Vowel, Rotary, Dimension, Endless, Tide or Bloom, with its Depth, Rate and Tint. Nothing of it is detuned
+against the root: the bands are centred on the harmonics.
 
 The lead plays the motif; the counter answers in the lead's held notes an octave above; the pluck plays the chords in
 syncopated sixteenths; the arp breaks them up; the pad holds them, gated in the drops and opening over the breakdown;

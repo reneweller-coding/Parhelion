@@ -2805,6 +2805,7 @@ struct PooledBank
     pool::PlayE m_play;   ///< the phrase
     int         m_base;   ///< its lowest note
 };
+/** @brief The banks whose drafts are played and measured. */
 const PooledBank PooledBanks[PresetBanks] = {
     { "Kick", PartE::KICK, pool::PlayE::SEQUENCE, 36 },    { "Sub", PartE::SUB, pool::PlayE::BASS, 33 },
     { "Perc", PartE::PERC1, pool::PlayE::SEQUENCE, 42 },   { "Bass", PartE::BASS, pool::PlayE::BASS, 40 },

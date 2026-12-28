@@ -105,7 +105,13 @@ private:
         Svf    m_cut;            ///< the low pass
         Svf    m_bodyCut[2];     ///< the body's low cut, in line
     };
-    float driven( Side &s, float x ) const;   ///< the preamplifier
+    /**
+     * @brief The preamplifier.
+     * @param[in,out] s  the channel's states
+     * @param[in] x  the sample
+     * @return the sample after it
+     */
+    float driven( Side &s, float x ) const;
 
     double   m_sr = 48000.0;                     ///< the sample rate
     bool     m_colour = false;                   ///< tone, drive, tremolo or cut away from neutral
@@ -113,14 +119,18 @@ private:
     bool     m_cutOn = false;                    ///< the low pass
     bool     m_driveOn = false;                  ///< the preamplifier
     float    m_tiltG = 0.1f;                     ///< the tilt's split
-    float    m_highTo = 1.0f, m_lowTo = 1.0f;    ///< the halves' gains
-    float    m_high = 1.0f, m_lowGain = 1.0f;    ///< ... smoothed
+    float    m_highTo = 1.0f;                    ///< the high half's gain
+    float    m_lowTo = 1.0f;                     ///< the low half's gain
+    float    m_high = 1.0f;                      ///< ... smoothed
+    float    m_lowGain = 1.0f;                   ///< the low half's gain, smoothed
     double   m_pre = 1.0;                        ///< the drive's gain in
     double   m_bias = 0.0;                       ///< its unevenness
     float    m_post = 1.0f;                      ///< its gain out
     float    m_dc = 0.999f;                      ///< the DC blocker's pole
-    float    m_depthTo = 0.0f, m_depth = 0.0f;   ///< the tremolo's depth, smoothed
-    double   m_phase = 0.0, m_inc = 0.0;         ///< its phase, 0..1, and the step
+    float    m_depthTo = 0.0f;                   ///< the tremolo's depth
+    float    m_depth = 0.0f;                     ///< the tremolo's depth, smoothed
+    double   m_phase = 0.0;                      ///< its phase, 0..1
+    double   m_inc = 0.0;                        ///< its step
     float    m_smooth = 0.01f;                   ///< the smoothing's step
     Side     m_side[2];                          ///< left, right
     PadLayer m_body;                             ///< the second body

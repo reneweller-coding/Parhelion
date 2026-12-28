@@ -19,21 +19,21 @@ its detuned neighbours, which is what the supersaw is.
 
 ## Download
 
-**[Parhelion-1.3.1-Setup.exe](https://github.com/reneweller-coding/Parhelion/releases/download/v1.3.1/Parhelion-1.3.1-Setup.exe)**
+**[Parhelion-1.4.0-Setup.exe](https://github.com/reneweller-coding/Parhelion/releases/download/v1.4.0/Parhelion-1.4.0-Setup.exe)**
 installs the standalone, the VST3, the offline renderer and the manual. Nothing else has to be installed: the runtime
 is linked in. There is a
-**[portable zip](https://github.com/reneweller-coding/Parhelion/releases/download/v1.3.1/Parhelion-1.3.1-portable.zip)**
+**[portable zip](https://github.com/reneweller-coding/Parhelion/releases/download/v1.4.0/Parhelion-1.4.0-portable.zip)**
 for anyone who would rather not run an installer, the
-**[Quest app](https://github.com/reneweller-coding/Parhelion/releases/download/v1.3.1/ParhelionQuest-1.3.1.apk)**
+**[Quest app](https://github.com/reneweller-coding/Parhelion/releases/download/v1.4.0/ParhelionQuest-1.4.0.apk)**
 (installed with `adb install -r`, developer mode; not yet run on a headset), and the
-**[manual](https://github.com/reneweller-coding/Parhelion/releases/download/v1.3.1/Parhelion-Manual.pdf)** -- every
+**[manual](https://github.com/reneweller-coding/Parhelion/releases/download/v1.4.0/Parhelion-Manual.pdf)** -- every
 page of the panel as a picture and what each control does.
 
-**[macOS zip](https://github.com/reneweller-coding/Parhelion/releases/download/v1.3.1/Parhelion-1.3.1-macOS.zip)** for Apple Silicon (macOS 12 or newer): the standalone,
+**[macOS zip](https://github.com/reneweller-coding/Parhelion/releases/download/v1.4.0/Parhelion-1.4.0-macOS.zip)** for Apple Silicon (macOS 12 or newer): the standalone,
 the VST3 and the Audio Unit, built on GitHub's runners and attached to the release within the hour after it; signed ad hoc,
 not notarized (README-macOS.txt inside says how to open it), and not yet tried on a real Mac.
 
-**[Linux archive](https://github.com/reneweller-coding/Parhelion/releases/download/v1.3.1/Parhelion-1.3.1-linux-x86_64.tar.gz)** for x86-64 (glibc 2.35 or newer: Ubuntu 22.04, Debian 12,
+**[Linux archive](https://github.com/reneweller-coding/Parhelion/releases/download/v1.4.0/Parhelion-1.4.0-linux-x86_64.tar.gz)** for x86-64 (glibc 2.35 or newer: Ubuntu 22.04, Debian 12,
 Fedora 36 and later): the standalone, the VST3, the LV2 and the renderer, built and tested on GitHub's Ubuntu runners
 and tried under WSL; README-Linux.txt inside says where everything goes.
 
@@ -74,7 +74,8 @@ track's own score cues (the bars, the sections, the drops). `Tools/demo/make_dem
 * **The low end:** a kick that owns the downbeat, a sub that starts in the kick's phase, a mid-bass above it and a 303
   in four curves; under 150 Hz nothing else plays.
 * **Six polyphonic voices** -- lead, counter, pluck, arp, pad, stab -- on the JP-8000's supersaw after Szabo's
-  measurement, VA, FM or a wavetable, through ten filters solved as their circuits, and the trance gate with its classic
+  measurement, VA, FM or one of 482 wavetables, with a second layer of fifteen soft spectra (strings, choirs, glass,
+  nebula) and nine motions behind them, through ten filters solved as their circuits, and the trance gate with its classic
   sixteenth masks.
 * **A physical piano** after Pianoteq's principle -- the soundboard solved from plate physics, coupled strings as
   complex modes, a hysteretic hammer, dampers and the half pedal --, voiced note by note against a Steinway D.

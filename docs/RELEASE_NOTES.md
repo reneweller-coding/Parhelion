@@ -1,6 +1,6 @@
 # Parhelion release notes
 
-## 1.4.0 (16.10.2026, not released)
+## 1.4.0 (28.12.2026): every sound new, warmer pads and leads, tracks that open
 
 **Pieces that open, and bring something new** (25.12.2026). Measured on 155 transcribed trance pieces, ours repeated
 themselves too literally: one bass bar and one chord loop from the first bar to the last. Most tracks now open on the tonic
