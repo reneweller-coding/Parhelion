@@ -89,8 +89,8 @@ void StringSection::prepare( double sampleRate, uint64_t seed )
                 // The bridge hill: a broad rise around its frequency, falling above (a few decibels since
                 // 27.12.2026).
                 const double x = std::log2( hz / fam.m_hillHz );
-                w = ( 0.35 + 0.4 * r.uniform() ) * ( 0.25 + 0.25 * std::exp( -x * x / 0.5 ) ) *
-                    ( r.uniform() < 0.5f ? -1.0 : 1.0 );
+                w = ( 0.35 + 0.4 * r.uniform() ) * ( 0.25 + 0.25 * std::exp( -x * x / 0.5 ) );
+                if ( r.uniform() < 0.5f ) w = -w;   // (a statement of its own: the two draws in order)
             }
             const double wn = 2.0 * PiD * hz, sigma = wn / ( 2.0 * q );
             const cd     lam( -sigma, wn ), p = std::exp( lam * T ), g = ( p - 1.0 ) / lam;

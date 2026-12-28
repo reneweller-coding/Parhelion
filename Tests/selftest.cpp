@@ -1591,7 +1591,9 @@ void testPiano()
                                              std::pow( 10.0, 0.1 * levelDb( side, 0.0, 0.5 ) ) ) );
         }
         double step = 0.0, sum = 0.0;
-        for ( size_t i = 1; i < at.size(); ++i ) step = std::max( step, std::fabs( at[i] - at[i - 1] ) );
+        size_t where = 1;
+        for ( size_t i = 1; i < at.size(); ++i )
+            if ( std::fabs( at[i] - at[i - 1] ) > step ) step = std::fabs( at[i] - at[i - 1] ), where = i;
         for ( size_t i = 2; i + 2 < at.size(); ++i )
         {
             const double off = at[i] - ( at[i - 2] + at[i - 1] + at[i] + at[i + 1] + at[i + 2] ) / 5.0;
@@ -1600,7 +1602,8 @@ void testPiano()
         const double rms = std::sqrt( sum / static_cast<double>( at.size() - 4 ) );
         check( step < 4.0 && rms < 1.3,
                fmt( "%s: every key as loud as its neighbours", PianoInstrumentNames[ins] ).c_str(),
-               fmt( "%.1f dB from the line, %.1f dB between two keys at the most", rms, step ) );
+               fmt( "%.1f dB from the line, %.1f dB between two keys at the most (%d: %.1f, %d: %.1f)", rms, step,
+                    static_cast<int>( where ) + 32, at[where - 1], static_cast<int>( where ) + 33, at[where] ) );
     }
     // ... and yet no two keys ring out alike (24.12.2026, PianoSpec::m_scatter): from C4 on three Pianoteq grands' stand 1
     // to 4 dB from their neighbours' fall over a second and a half, ours stood 0.7.

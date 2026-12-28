@@ -1037,10 +1037,15 @@ void designBoard( PianoDesign &d, const Instrument &ins, const PlateModes &pm, u
             b.m_highAcc[static_cast<size_t>( q * HP + j )] =
                 std::copysign( static_cast<float>( 2.0 * std::sqrt( 2.0 ) * sigma * b.m_yInf * w ),
                                b.m_highShape[static_cast<size_t>( q * HP + j )] );
-        b.m_highL[static_cast<size_t>( j )] =
-            static_cast<float>( c * ( 0.5 + 0.5 * r.uniform() ) * ( r.uniform() < 0.5f ? -1.0 : 1.0 ) );
-        b.m_highR[static_cast<size_t>( j )] =
-            static_cast<float>( c * ( 0.5 + 0.5 * r.uniform() ) * ( r.uniform() < 0.5f ? -1.0 : 1.0 ) );
+        // The sign first, then how much: two draws in one expression have no order in C++, and icx took them the other way round
+        // than MSVC, by whose board the keys are voiced -- the shipped pianos' keys lay up to 3.8 dB apart (28.12.2026).
+        const auto heard = [&]
+        {
+            const double sign = r.uniform() < 0.5f ? -1.0 : 1.0;
+            return static_cast<float>( c * ( 0.5 + 0.5 * r.uniform() ) * sign );
+        };
+        b.m_highL[static_cast<size_t>( j )] = heard();
+        b.m_highR[static_cast<size_t>( j )] = heard();
     }
 }
 
