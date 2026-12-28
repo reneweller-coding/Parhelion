@@ -59,9 +59,10 @@ alles nur als Statistik. Nicht gehört.
 - **Offen.** Die Mitten (300 bis 2000 Hz) stehen nach der Kick tiefer unter dem Ende des Schlags als auf den Platten:
   Progressive 6,5 dB (Platten 1,5), Uplifting 3,5 (keine Senke), Acid und Deep 3,2 (0,4 und keine). Das war vorher so; der
   lautere letzte Bassschlag macht es etwa 1 dB tiefer. Ob der Pump flacher werden soll, ist eine Frage fürs Ohr.
-- Nebenbei gefunden, nicht behoben: Derselbe alte Code klingt je nach Compiler verschieden. In Dream House, Seed 23, ist der
-  Pluck im Intro mit MSVC 4 dB leiser als mit icx; `soundcheck` meldet deshalb mit einem MSVC-Build genau diese Spur
-  (-8,9 statt -5,0 LU). Alle übrigen Pegel liegen in ihren Grenzen, die Sollwerte bleiben.
+- Nebenbei gefunden und behoben: `parh_render` und `parh_selftest` aus dem MSVC-Build hatten `library.phoswt` nicht neben
+  sich und spielten stillschweigend Ersatzwellen. In Dream House, Seed 23, war der Pluck im Intro dadurch 4 dB lauter (-5,0
+  statt -8,9 LU); auch die Sollwerte von `soundcheck` waren so entstanden. Beide Programme bekommen die Datei jetzt beim
+  Bauen, die Sollwerte sind neu aufgenommen. Am Compiler lag es nicht.
 - Test: `testGroove`.
 
 ## Neue Klänge: jedes Preset ein eigener Entwurf (27.12.2026)

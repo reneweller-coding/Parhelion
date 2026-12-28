@@ -6,6 +6,12 @@ function(parh_add_test name)
 endfunction()
 
 add_executable(parh_selftest selftest.cpp)
+# The wavetable library beside it, as beside the program (28.12.2026): a build with PARH_SHIP knows no other place, and went on
+# without a word with the built-in waves.
+add_custom_command(TARGET parh_selftest POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/Core/data/library.phoswt"
+            "$<TARGET_FILE_DIR:parh_selftest>/library.phoswt"
+    VERBATIM)
 target_link_libraries(parh_selftest PRIVATE ParhelionCore)
 # One ctest test per self-test section, `selftest.<name>`, read from the registration table in selftest.cpp
 # ({ "testName", testName }) when CMake configures (after Ephemeris).
