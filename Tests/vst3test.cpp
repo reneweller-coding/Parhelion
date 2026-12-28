@@ -280,6 +280,8 @@ int main( int argc, char **argv )
                 instance->processBlock( buf, midi );
             }
         };
+        juce::MemoryBlock first;   // the plugin as it was loaded, for the sections after this one
+        instance->getStateInformation( first );
         juce::Random rng( 7 );
         for ( auto *p : ours ) p->setValueNotifyingHost( rng.nextFloat() );
         settle();
@@ -297,6 +299,10 @@ int main( int argc, char **argv )
         juce::MemoryBlock again;
         instance->getStateInformation( again );
         check( again == state, "the state comes back through the wrapper, byte for byte" );
+        // And the plugin as it was: every knob at random stayed for the sections below, and whether they heard anything hung
+        // on the draw (Phosphene 1.7.0: silence, 28.12.2026).
+        instance->setStateInformation( first.getData(), static_cast<int>( first.getSize() ) );
+        settle();
         // Back to the defaults: random levels would leave nothing to hear in the checks below.
         for ( auto *p : ours ) p->setValueNotifyingHost( p->getDefaultValue() );
         settle();
