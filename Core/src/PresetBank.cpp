@@ -351,6 +351,7 @@ SoundPreset one( ParamStore &p, const Bank &b, size_t g, int at, int draw )
                 },
                 drum ? 0.12f : 0.3f, rng );
         }
+        landSweep( d, 1500.0f );   // (the longest its groups name: the slow falls of the effects)
     }
     SoundPreset sp;
     sp.m_group = grp.m_name;

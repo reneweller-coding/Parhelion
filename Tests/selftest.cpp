@@ -3336,7 +3336,8 @@ void testComposeAgain()
            "an older version's set is healed as it is read, a new one taken as it is",
            fmt( "the bass at %.0f and %.0f dB", static_cast<double>( old.get( bassLevel ) ),
                 static_cast<double>( now.get( bassLevel ) ) ) );
-    // The kit: a preset leaves what its group does not name to the lane.
+    // The kit: a preset leaves what it does not name to the lane. (A free draw names the whole voice but its tuning, a place
+    // of the old grid what its group names.)
     int         named = 0, astray = 0;
     std::string where;
     const auto &kit = factoryPresets( ModuleE::PERC, 0 );
@@ -3353,7 +3354,7 @@ void testComposeAgain()
             if ( astray++ == 0 ) where = "; first: " + kit[i].m_group;
         }
     }
-    check( astray == 0 && named < static_cast<int>( kit.size() / 64 ) * 16,
+    check( astray == 0 && named < static_cast<int>( kit.size() / 64 ) * ParamStore::moduleCount( ModuleE::PERC ),
            "a percussion preset leaves what it does not name to its lane",
            fmt( "%d knobs named by %zu groups, %d astray%s", named, kit.size() / 64, astray, where.c_str() ) );
 }
