@@ -130,11 +130,12 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
  * @return the MIDI note
  */
 int atOrAbove( int pc, int floor );
-/// G3: the middle of the pad's chords (29.12.2026). The chords went down an octave on 26.12.2026 and stayed as close as they
-/// were, twelve semitones from E2: a third whose lower tone lay between C3 and E3 in two thirds of the time or more (in 191
-/// trance arrangements 5 %, under C3 15 %), which only beats. They keep the place and are open now, as the transcribed
-/// ones are (twenty semitones wide).
-constexpr int PadCentre = 55;
+/// E3: the middle of the pad's chords (29.12.2026), which puts their mean on F3. The chords went down an octave on 26.12.2026
+/// and stayed as close as they were, twelve semitones from E2: a third whose lower tone lay between C3 and E3 in two thirds
+/// of the time or more (in 191 trance arrangements 5 %, under C3 15 %), which only beats. They keep the place and are open
+/// now, as the transcribed ones are (twenty semitones wide). (The first open ones stood around G3, a fifth over the place the
+/// user asked for.)
+constexpr int PadCentre = 52;
 constexpr int OrchestraCentre = 62;   ///< D4: the middle of the strings' and the choir's chords
 /**
  * @brief The pad's four voices over the chord of @p bar, in open position (29.12.2026): the root or the fifth at the bottom,
