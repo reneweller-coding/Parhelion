@@ -1145,6 +1145,22 @@ ganze Oktave. Anteil der Tiefmitten (150 bis 400 Hz) und der Mitten (400 bis 200
 | Dream House | 0,121 / 0,121 | 0,160 / 0,138 | 0,177 | 0,190 / 0,129 | 0,143 / 0,105 | 0,098 |
 | Deep | 0,165 / 0,108 | 0,176 / 0,185 | 0,267 | 0,232 / 0,253 | 0,201 / 0,213 | 0,126 |
 
+**Weite Griffe (29.12.2026).** Eine Oktave tiefer, aber weiter in enger Lage, standen die Pads in zwei Dritteln der Zeit mit
+einer Terz zwischen C3 und E3 da: das schwebt nur noch. In 191 Trance-Arrangements (MIDI, nur Statistik) sind es 5 %
+(unter C3 15 %), der Griff ist dort 20 Halbtöne weit statt 12. `voicePad` sucht seitdem unter allen offenen Lagen um G3 (`PadCentre`): unten Grundton oder
+Quinte, die Terz als Sexte oder Dezime darüber, 15 bis 24 Halbtöne, kleinste Bewegung, und es kennt den Ton, der darunter
+klingt (Bass oder eigener tiefer Grundton). Die Regel "nie der Grundton" oben gilt damit nicht mehr. Streicher und Chor
+ebenso um D4 (`OrchestraCentre`); die linke Hand des Klaviers spielt die beiden Mittelstimmen des Pads. Je 4 Stücke:
+
+| Stil | Terz unter C3 | Terz C3 bis E3 | Töne in C3 bis B3 | Weite |
+|---|---|---|---|---|
+| Uplifting | 29 → 0 % | 70 → 2 % | 2,8 → 1,5 | 12 → 19,8 |
+| Progressive | 47 → 0 % | 78 → 1 % | 2,5 → 1,3 | 12 → 19,5 |
+| Dream House | 38 → 0 % | 67 → 1 % | 2,7 → 1,4 | 12 → 19,8 |
+| Acid | 80 → 0 % | 64 → 1 % | 2,5 → 1,5 | 12 → 20,5 |
+| Deep | 43 → 0 % | 73 → 1 % | 2,6 → 1,3 | 12 → 19,8 |
+| Vorlagen | 15 % | 5 % | 1,0 | 20,2 |
+
 **Lead, Arp und Gegenstimme (27.12.2026).** Auf Wunsch des Nutzers eine Oktave tiefer (`LeadLowest`, `ArpLowest` in
 `compose/Melody.h`): der Lead im Mittel C#4 statt C#5 bis D#5, der Arp E4 statt E5; die Gegenstimme folgt dem Lead eine
 Oktave darüber, das Klavier bleibt. In 1491 Trance-Transkriptionen liegen 666 Lead-Spuren bei D#4 (F3 bis A4), schnelle
@@ -1699,6 +1715,12 @@ Pad, Streicher, Lead, Counter, Piano, Chor, Orchester, FX. Regeln:
   seinem letzten Teil zurück;
 - die Energiekurve steigt monoton durch Build und Rebuild; im letzten Takt vor dem Drop fast leer.
 
+**Bögen der Melodiestimmen (29.12.2026, `arrangeVoices`).** Bis dahin spielte eine Stimme ihre Sektion durch: der Lead 63
+Takte am Stück (Median; Vorlagen 16), der Pluck 72. Jetzt hat jede Sektion je Stimme einen Bogen aus 8-Takt-Blöcken: 16 bis
+32 Takte Thema, 8 Takte Pause, in der Gegenstimme, Arp und Pluck weiterspielen; im Breakdown Fläche, Andeutung, Thema, die
+anderen nacheinander dazu; im Build schweigt der Lead meist. Kick, Bass, Hats und Percussion bleiben, wie die Matrix sie
+setzt. Ein Block hängt nie von späteren ab (sonst änderte ein "Jetzt" schon Gespieltes).
+
 Die Matrix ist Teil der Partitur und der `.parhset`; die GUI zeigt sie als Arrange-Ansicht, jede Zeile und jeder Block
 einzeln sperr- und würfelbar.
 
@@ -1728,6 +1750,12 @@ zum Phrasenende; starke 16tel auf Akkordtönen. **Fassungen**: Tease (die ersten
 Breakdown), Voll (die ganze Phrase mit Streichern/Chor im Haupt-Breakdown), Drop 1 (erste Fassung), Haupt-Drop (volle
 Oktavverdopplung, nach 16 Takten eine Oktave höher oder mit Gegenstimme), Outro (gefiltert, 16 Takte). Neue Melodien nur im
 Breakdown (Regel 6). Dream House: das Motiv gehört dem Piano, legato mit Pedal, weniger Oktaven.
+
+**Atem, Auftakt, Durchgangstöne (29.12.2026).** Die Periode atmet nach zwei oder vier Takten, schließt auf einem langen
+Akkordton, und in etwa der Hälfte der Tracks führt ein Auftakt in sie hinein; das Schema zieht der Strom `lead`, neu
+gewürfelt behält er also das Motiv und phrasiert es anders. Akkordfremde Töne gehen in einem Schritt weiter (`LineFrame`),
+und ein Motiv über neuen Akkorden ist die nächste Linie, die seine Kontur hält (`fitMotif`), statt Ton für Ton verschoben.
+Progressive und Deep haben keinen Lead: dort singt der Pluck seine Figur im Breakdown in halbem Tempo.
 
 **Die anderen Stimmen**: Pluck als rhythmisierte Akkorde (8/16-Step-Muster, wiederholt, ein bis zwei Überraschungsnoten,
 oft nur Grundton und Quinte), Arp (2.5), Counter (Phosphene: antwortet in den Haltetönen des Leads eine Oktave darüber),

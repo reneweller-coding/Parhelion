@@ -724,7 +724,8 @@ void testPlanner()
 
 /**
  * The harmony (Harmony.h): the two bars before every drop on VII (in major V), the drop's first bar on the tonic chord,
- * every chord tone in the chord's scale, the pad's lowest voice never the chord's root and never under E2.
+ * every chord tone in the chord's scale, the pad's chords open (29.12.2026: until then close ones, the third or the fifth
+ * at the bottom).
  */
 void testHarmony()
 {
@@ -770,9 +771,11 @@ void testHarmony()
                 }
                 const std::array<int, 4> v = voicePad( h, bar, prev, bar == 0 );
                 prev = v;
-                if ( v[0] < PadFloor || ( ( v[0] - h.m_key - h.m_shift[static_cast<size_t>( bar )] ) % 12 + 12 ) % 12 ==
-                                            ( ( h.m_bars[static_cast<size_t>( bar )].m_tones[0] ) % 12 + 12 ) % 12 )
-                    ++voiceBad;
+                bool open = v[0] >= 40 && v[3] - v[0] >= 15 && v[3] - v[0] <= 24 && v[0] % 12 != h.pc( bar, 1 );
+                for ( size_t k = 0; k < 4; ++k )
+                    for ( size_t q = 0; q < k; ++q )
+                        if ( v[q] < 53 && ( v[k] - v[q] == 3 || v[k] - v[q] == 4 ) ) open = false;
+                voiceBad += !open;
             }
         }
     }
@@ -818,7 +821,9 @@ void testHarmony()
     check( resolveBad == 0, "the drop resolves on the tonic chord", fmt( "%d drops", resolveBad ) );
     check( scaleBad == 0, "every chord tone in the chord's scale (the major V of harmonic minor aside)",
            fmt( "%d tones", scaleBad ) );
-    check( voiceBad == 0, "the pad's lowest voice a third or a fifth, from E2 up", fmt( "%d voicings", voiceBad ) );
+    check( voiceBad == 0,
+           "the pad's chords open: root or fifth from E2 up below, 15 to 24 semitones, no third under F3",
+           fmt( "%d voicings", voiceBad ) );
     std::printf( "         (%d of the plans change key)\n", keyChanges );
     // 03.12.2026: Dorian's vi and Phrygian's v were diminished pads, their tritone at the bottom.
     int dim = 0;
@@ -1407,7 +1412,8 @@ void testMelody()
             if ( n == 0 ) ++empty;
             if ( memoHitsAnyBar( top ) ) ++hits;
             // The hook returns: eight bars of a drop and the eight before them, over the same chords, note for note
-            // (an octave aside: the main drop's second half is up).
+            // (an octave aside: the main drop's second half is up). What sounds in their last beat and a half is the next
+            // phrase's upbeat (29.12.2026), there or not as the tune goes on or rests: not this one's.
             for ( const Section &s : plan.m_sections )
             {
                 if ( s.m_kind != SectionKindE::DROP ) continue;
@@ -1428,7 +1434,7 @@ void testMelody()
                             for ( int w = 0; w < 2; ++w )
                             {
                                 const double at = e.m_beat - 4.0 * ( bar - 8 * w );
-                                if ( at >= 0.0 && at < 32.0 )
+                                if ( at >= 0.0 && at < 30.5 )
                                     line[w].push_back(
                                         { static_cast<int>( std::lround( at * 4.0 ) ), e.m_pitch % 12 } );
                             }

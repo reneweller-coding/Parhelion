@@ -581,6 +581,271 @@ std::array<LayerStateE, NumLayers> blockStates( RoleE role, int k, int n, const 
     return a;
 }
 
+/** @brief Eight blocks of a voice's arc in a section, 1 where it plays; a longer section begins again. */
+using ArcT = std::array<uint8_t, 8>;
+
+/** @brief An arc and how often it is drawn. */
+struct WeightedArc
+{
+    ArcT  m_blocks;   ///< the blocks
+    float m_weight;   ///< its weight
+};
+
+/** @brief The tune in the main drop: said for 16, 24 or 32 bars, a rest of eight in which the others answer, said again. */
+const WeightedArc MainArcs[] = { { { 1, 1, 0, 1, 1, 1, 0, 1 }, 0.3f },
+                                 { { 1, 1, 1, 0, 1, 1, 1, 1 }, 0.25f },
+                                 { { 1, 1, 1, 1, 0, 1, 1, 1 }, 0.2f },
+                                 { { 1, 1, 0, 1, 1, 1, 1, 0 }, 0.25f } };
+/** @brief ... in the first drop, which may keep it back for its first eight bars. */
+const WeightedArc FirstArcs[] = { { { 1, 1, 0, 1, 1, 1, 0, 1 }, 0.35f },
+                                  { { 1, 1, 1, 0, 1, 1, 1, 0 }, 0.25f },
+                                  { { 0, 1, 1, 1, 0, 1, 1, 1 }, 0.25f },
+                                  { { 1, 1, 0, 0, 1, 1, 0, 0 }, 0.15f } };
+/** @brief ... in the last one. */
+const WeightedArc FinalArcs[] = { { { 1, 1, 1, 1, 0, 1, 1, 1 }, 0.3f },
+                                  { { 1, 1, 0, 1, 1, 1, 0, 1 }, 0.4f },
+                                  { { 1, 1, 1, 0, 1, 1, 1, 0 }, 0.3f } };
+/** @brief A figure in a groove (the pluck's, the 303's). */
+const WeightedArc GrooveArcs[] = { { { 1, 1, 1, 1, 0, 1, 1, 1 }, 0.25f },
+                                   { { 1, 1, 1, 0, 1, 1, 1, 0 }, 0.3f },
+                                   { { 1, 1, 0, 1, 1, 1, 0, 1 }, 0.25f },
+                                   { { 0, 1, 1, 1, 0, 1, 1, 1 }, 0.2f } };
+
+/**
+ * @brief One of @p table by its weights.
+ * @tparam N         their count
+ * @param[in] table  the arcs
+ * @param[in] u      the draw, 0..1
+ * @return the arc
+ */
+template <size_t N>
+const ArcT &drawArc( const WeightedArc ( &table )[N], float u )
+{
+    std::array<float, N> w{};
+    for ( size_t i = 0; i < N; ++i ) w[i] = table[i].m_weight;
+    return table[drawWeighted( w.data(), static_cast<int>( N ), u )].m_blocks;
+}
+
+/**
+ * @brief When the melodic voices come and go (29.12.2026). Until then a section said which of them play and they played it
+ *        through: the lead from the breakdown to the outro without a rest of four bars (63 bars at a time in the median, in
+ *        191 trance arrangements 16), the pluck for 72, and where two blocks were alike a voice the track did not have
+ *        came in for eight bars and was never heard again. Now a section has an arc for each: the tune says itself for 16
+ *        to 32 bars and rests for eight, in which the counter, the arp and the pluck carry on; the voices come in one after
+ *        the other; a break passes the word from the lead's fragment to the pluck; the build leaves the lead out more often
+ *        than not, so the drop brings it.
+ *
+ *        The kick, the low end, the hats and the percussion are the matrix's, untouched. Nothing here looks ahead or asks how
+ *        long the section is, so a performer's "now" leaves what has been played.
+ * @param[in,out] p         the plan, its blocks set
+ * @param[in]     prof      the profile
+ * @param[in]     roles     the sections' roles
+ * @param[in]     c         the cast
+ * @param[in]     scatter   the sections' variations
+ * @param[in]     arcSeeds  a seed for every section
+ */
+void arrangeVoices( Plan &p, const StyleProfile &prof, const std::vector<RoleE> &roles, const Cast &c,
+                    const std::vector<Scatter> &scatter, const std::vector<uint64_t> &arcSeeds )
+{
+    using ST = LayerStateE;
+    // Whose tune it is: the lead's, the 303's, or the pluck's where the style has no lead.
+    const bool acid = prof.m_lead == LeadKindE::ACID;
+    const bool tune = !c.m_lead && !acid && c.m_pluck;
+    // A track with neither pluck nor arp has an arp in reserve: it comes in where nothing else would change, for 16 bars.
+    const bool reserve = !c.m_pluck && !c.m_arp && !acid;
+    size_t     b = 0;
+    int        held = -1;   // the voice the first rule brought in at the last block (-1: none)
+    for ( size_t i = 0; i < roles.size(); ++i )
+    {
+        Rng r;
+        r.seed( arcSeeds[i] );
+        const float           uTune = r.uniform(), uPluck = r.uniform(), uBreak = r.uniform(), uBuild = r.uniform();
+        const RoleE           role = roles[i];
+        const Scatter        &v = scatter[i];
+        const int             start = static_cast<int>( p.m_sections[i].m_beat / 4.0 );
+        const int             n = static_cast<int>( p.m_sections[i].m_length / 32.0 );
+        const bool            main = role == RoleE::MAIN_DROP || role == RoleE::FINAL_DROP;
+        const ArcT           &said = role == RoleE::MAIN_DROP    ? drawArc( MainArcs, uTune )
+                                     : role == RoleE::FINAL_DROP ? drawArc( FinalArcs, uTune )
+                                     : role == RoleE::DROP1      ? drawArc( FirstArcs, uTune )
+                                                                 : drawArc( GrooveArcs, uTune );
+        const ArcT           &figure = drawArc( GrooveArcs, uPluck );
+        const BreakdownParts *bd = nullptr;
+        for ( const BreakdownParts &q : p.m_breakdowns )
+            if ( q.m_start == start ) bd = &q;
+        for ( int k = 0; k < n; ++k, ++b )
+        {
+            auto now = blockStates( role, k, n, c, bd, start + 8 * k, v );   // (as the section has them)
+            ST   lead = get( now, LayerE::LEAD ), pluck = get( now, LayerE::PLUCK ), arp = get( now, LayerE::ARP );
+            ST   counter = get( now, LayerE::COUNTER ), line = get( now, LayerE::ACID );
+            // (What the intro has just let in does not stop where the groove begins.)
+            const bool enters = k == 0 && i > 0 && roles[i - 1] == RoleE::INTRO;
+            const bool says = enters || said[static_cast<size_t>( k % 8 )] != 0;
+            const bool plays = enters || figure[static_cast<size_t>( k % 8 )] != 0;
+            const int  four = k % 4, late = 1 + v.m_dropArpLate;
+            switch ( role )
+            {
+            case RoleE::AMBIENT_INTRO:
+                // The pad alone first; then hints of the tune, eight bars at a time, the arp under them once it is there.
+                lead = c.m_lead && k % 2 == 1 ? ST::FILTERED : ST::OFF;
+                arp = c.m_arp && k >= ( c.m_lead ? 2 : 1 ) ? ST::FILTERED : ST::OFF;
+                pluck = tune && ( c.m_arp ? k >= 2 && k % 2 == 0 : k % 2 == 1 ) ? ST::FILTERED : ST::OFF;
+                break;
+            case RoleE::INTRO:
+                if ( acid && !c.m_arp ) arp = ST::OFF;
+                break;
+            case RoleE::GROOVE:
+            case RoleE::PLATEAU:
+                if ( acid )
+                {
+                    if ( !plays ) line = ST::OFF;
+                    break;
+                }
+                if ( c.m_pluck ) pluck = ( tune ? says : plays ) ? ST::ON : ST::OFF;
+                if ( c.m_arp )
+                    arp =
+                        ( tune && k >= 1 && !says ) || ( four >= v.m_arpFrom ) || ( role == RoleE::PLATEAU && four > 0 )
+                            ? ST::ON
+                            : ST::OFF;
+                if ( reserve && k < 2 )
+                    arp = get( p.m_blocks[b == 0 ? 0 : b - 1 - static_cast<size_t>( k )].m_state,
+                               LayerE::ARP ) != ST::OFF
+                              ? ST::ON
+                              : ST::OFF;   // (it came in with the intro's last bars)
+                break;
+            case RoleE::SHORT_BREAK:
+            case RoleE::BREAK2:
+            {
+                // The fragment and the figure take turns.
+                const bool turn = ( k % 2 == 1 ) == ( uBreak < 0.6f );
+                if ( c.m_lead )
+                {
+                    lead = turn ? ST::FILTERED : ST::OFF;
+                    pluck = c.m_pluck && !turn ? ST::FILTERED : ST::OFF;
+                }
+                else if ( tune )
+                    pluck = n == 1 || turn ? ST::FILTERED : ST::OFF;
+                else if ( !acid )
+                    arp = c.m_arp && k % 2 == 1 ? ST::FILTERED : ST::OFF;
+                break;
+            }
+            case RoleE::DROP1:
+            case RoleE::MAIN_DROP:
+            case RoleE::FINAL_DROP:
+            {
+                if ( c.m_arp )
+                    arp = role == RoleE::FINAL_DROP || four >= ( main ? late : late + 1 ) || ( !says && k >= 1 )
+                              ? ST::ON
+                              : ST::OFF;
+                if ( acid )
+                {
+                    // (The 303 opens the drop whatever its arc says.)
+                    if ( !plays && k > 0 ) line = ST::OFF;
+                    break;
+                }
+                if ( c.m_lead )
+                {
+                    lead = says ? ST::ON : ST::OFF;
+                    // The figure: under the tune's rest always; else it makes room once in four blocks, and in the first drop
+                    // it comes in after the tune.
+                    const bool room = c.m_arp ? four == 3 : k % 8 == 4;
+                    const bool waits = role == RoleE::DROP1 && k == 0 && uPluck < 0.6f;
+                    if ( c.m_pluck ) pluck = !says || !( room || waits ) ? ST::ON : ST::OFF;
+                    if ( c.m_counter && main && !says ) counter = ST::ON;
+                }
+                else if ( tune )
+                    pluck = says ? ST::ON : ST::OFF;
+                break;
+            }
+            case RoleE::BREAKDOWN:
+            {
+                // The pad alone, a hint, then the whole tune -- alone first, the others one by one.
+                const int  bar = start + 8 * k;
+                const int  part = bd == nullptr ? 2 : ( bar < bd->m_tease ? 0 : bar < bd->m_peak ? 1 : 2 );
+                const int  at = bd == nullptr ? k : ( bar - bd->m_peak ) / 8;   // the block of the peak
+                const bool last = bd != nullptr && bd->m_peak >= bd->m_end && k > 0;
+                if ( c.m_lead )
+                {
+                    const bool rest = part == 2 && at % 4 == 2;
+                    // (Two blocks of a hint: the figure first.)
+                    const bool second = bd != nullptr && bd->m_peak - bd->m_tease > 8 && bar == bd->m_tease;
+                    lead =
+                        part == 2 ? ( rest ? ST::OFF : ST::ON )
+                        : last
+                            ? ST::ON   // (a breakdown of 16 bars has no peak of its own: the tune in its second half)
+                        : part == 1 ? ( second ? ST::OFF : ST::FILTERED )
+                                    : ( k == 1 ? ST::FILTERED : ST::OFF );
+                    const bool under = part == 2 && at >= 1;
+                    arp = c.m_arp && under && ( v.m_arpInPeak || !c.m_pluck || rest ) ? ST::FILTERED : ST::OFF;
+                    pluck = c.m_pluck && ( second || ( under && ( arp == ST::OFF || rest ) ) ) ? ST::FILTERED : ST::OFF;
+                    if ( c.m_counter ) counter = under && ( v.m_counterInPeak || rest ) ? ST::ON : ST::OFF;
+                }
+                else if ( tune )
+                {
+                    pluck = part == 2
+                                ? ( at % 3 == 1 && c.m_arp && bd != nullptr && bd->m_end - bd->m_peak > 16 ? ST::OFF
+                                                                                                           : ST::ON )
+                            : part == 1 ? ST::FILTERED
+                                        : ST::OFF;
+                    arp = c.m_arp && part == 2 && at >= 1 ? ST::FILTERED : ST::OFF;
+                }
+                else if ( !acid )
+                    arp = !c.m_arp    ? ST::OFF
+                          : part == 1 ? ST::FILTERED
+                          : part == 2 ? ( at % 3 == 1 ? ST::OFF : ST::ON )
+                                      : ST::OFF;
+                break;
+            }
+            case RoleE::BUILD:
+                // The tune waits for the drop, or hints at it in the last eight bars.
+                if ( c.m_lead )
+                {
+                    const bool spins = v.m_approach == ApproachE::SPIN && !c.m_pluck;
+                    lead = spins || ( k == n - 1 && uBuild < 0.45f ) ? ST::FILTERED : ST::OFF;
+                }
+                break;
+            case RoleE::OUTRO:
+                if ( c.m_lead ) lead = k == 0 && uBreak < 0.6f ? ST::FILTERED : ST::OFF;
+                break;
+            default: break;
+            }
+            auto &st = p.m_blocks[b].m_state;
+            set( st, LayerE::LEAD, lead );
+            set( st, LayerE::PLUCK, pluck );
+            set( st, LayerE::ARP, arp );
+            set( st, LayerE::COUNTER, counter );
+            set( st, LayerE::ACID, line );
+            // The first rule again, by the voices alone: a block like the one before takes away what has played for two blocks,
+            // or brings in what has not, and that stays for two.
+            const bool beat = get( st, LayerE::CLOSED_HAT ) != ST::OFF && role != RoleE::BUILD;
+            const ST   open = beat ? ST::ON : ST::FILTERED;
+            if ( held >= 0 && k > 0 && get( st, static_cast<LayerE>( held ) ) == ST::OFF )
+                set( st, static_cast<LayerE>( held ), open );
+            held = -1;
+            if ( b == 0 || p.m_blocks[b - 1].m_state != st ) continue;
+            std::vector<LayerE> accompany;
+            if ( c.m_arp || reserve || ( acid && !c.m_pluck ) ) accompany.push_back( LayerE::ARP );
+            if ( c.m_pluck && !tune ) accompany.push_back( LayerE::PLUCK );
+            if ( accompany.empty() ) accompany.push_back( tune ? LayerE::PLUCK : LayerE::ARP );
+            bool changed = false;
+            for ( const LayerE l : accompany )
+                if ( !changed && b >= 2 && get( st, l ) != ST::OFF && p.m_blocks[b - 2].at( l ) != ST::OFF )
+                {
+                    set( st, l, ST::OFF );
+                    changed = true;
+                }
+            for ( const LayerE l : accompany )
+                if ( !changed && get( st, l ) == ST::OFF )
+                {
+                    set( st, l, open );
+                    held = static_cast<int>( l );
+                    changed = true;
+                }
+            if ( !changed ) set( st, accompany.front(), ST::OFF );
+        }
+    }
+}
+
 /**
  * @brief The whole plan from a list of sections; the matrix's and the energy's streams from @p stream.
  * @param[in] prof    the profile
@@ -705,6 +970,12 @@ Plan buildPlan( const StyleProfile &prof, FormTemplateE form, const std::vector<
              get( st, l ) == LayerStateE::OFF ? ( rhythmOn ? LayerStateE::ON : LayerStateE::FILTERED )
                                               : LayerStateE::OFF );
     }
+    // The voices over that rhythm: when each comes in, rests and leaves.
+    std::vector<uint64_t> arcSeeds;
+    for ( size_t i = 0; i < specs.size(); ++i )
+        arcSeeds.push_back( mixSeed( mixSeed( matrixSeed, stream( "section" + std::to_string( i + 1 ) ) ),
+                                     0x41524353ull ) );   // "ARCS"
+    arrangeVoices( p, prof, roles, cast, scatter, arcSeeds );
     // The lead's first entry; mini-breaks in the long grooves and the first drop (Dok. 6: "Kick raus fuer 1 Takt").
     for ( size_t b = 0; b < p.m_blocks.size(); ++b )
         if ( get( p.m_blocks[b].m_state, LayerE::LEAD ) != LayerStateE::OFF )

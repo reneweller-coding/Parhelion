@@ -130,21 +130,26 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
  * @return the MIDI note
  */
 int atOrAbove( int pc, int floor );
-/// E2: the pad's lowest note (26.12.2026). E3 until then, after the producers' rule of the research document (pads from
-/// 200 Hz); the pads lay at E4 on average, those of the trance MIDI packs at A#3 to B3 (docs/PLAN.md 2.5).
-constexpr int PadFloor = 40;
-constexpr int OrchestraFloor = 52;   ///< E3: the lowest note of the strings' and the choir's chords
+/// G3: the middle of the pad's chords (29.12.2026). The chords went down an octave on 26.12.2026 and stayed as close as they
+/// were, twelve semitones from E2: a third whose lower tone lay between C3 and E3 in two thirds of the time or more (in 191
+/// trance arrangements 5 %, under C3 15 %), which only beats. They keep the place and are open now, as the transcribed
+/// ones are (twenty semitones wide).
+constexpr int PadCentre = 55;
+constexpr int OrchestraCentre = 62;   ///< D4: the middle of the strings' and the choir's chords
 /**
- * @brief The pad's four voices over the chord of @p bar: the third or the fifth at the bottom from about E2 (Dok. 4:
- *        "tiefste Stimme Terz oder Quinte, nicht der Grundton"), the smallest movement from @p prev.
- * @param[in] h      the harmony
- * @param[in] bar    the bar
- * @param[in] prev   the voices before
- * @param[in] first  true for the first chord
- * @param[in] floor  the lowest note
- * @return the four voices
+ * @brief The pad's four voices over the chord of @p bar, in open position (29.12.2026): the root or the fifth at the bottom,
+ *        the third no nearer to a voice under E3 than a sixth or a tenth, 15 to 24 semitones from the lowest voice to the
+ *        highest, the smallest movement from @p prev.
+ * @param[in] h       the harmony
+ * @param[in] bar     the bar
+ * @param[in] prev    the voices before
+ * @param[in] first   true for the first chord
+ * @param[in] under   the note that sounds under the chord (the bass's, the low root's), 0 for none: no third stands close over
+ *                    it, and the pad leaves its pitch to it where it can
+ * @param[in] centre  the middle of the chord's voices
+ * @return the four voices, from the lowest up
  */
-std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4> &prev, bool first,
-                             int floor = PadFloor );
+std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4> &prev, bool first, int under = 0,
+                             int centre = PadCentre );
 
 }   // namespace parh

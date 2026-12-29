@@ -196,11 +196,13 @@ Harmony composeHarmony( const Plan &plan, const StyleProfile &prof, int key, int
         const Section &s = plan.m_sections[si];
         const int      start = static_cast<int>( s.m_beat / 4.0 ), n = static_cast<int>( s.m_length / 4.0 );
         const bool     breakdown = s.m_kind == SectionKindE::BREAKDOWN || s.m_kind == SectionKindE::BREAK;
+        bool           theme = false;
         for ( int b = 0; b < n; ++b )
         {
             // The slower chords and the melancholic loop are the pads' alone (23.12.2026): where the theme plays it
             // stands on the drop's own loop, so the tune the breakdown sings is the one the drop brings back.
-            const bool theme = breakdown && plan.at( start + b, LayerE::LEAD ) == LayerStateE::ON;
+            // (From its first bar on to the section's end: where it rests for eight bars, its chords go on.)
+            theme = theme || ( breakdown && plan.at( start + b, LayerE::LEAD ) == LayerStateE::ON );
             const int  per = breakdown && !theme ? std::max( h.m_unit, prof.m_barsPerChordBreak ) : h.m_unit;
             const int  prog = s.m_kind == SectionKindE::BREAKDOWN && !theme ? breakProg : h.m_progression;
             Chord      c;
@@ -341,29 +343,63 @@ int atOrAbove( int pc, int floor )
     return p;
 }
 
-std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4> &prev, bool first, int floor )
+std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4> &prev, bool first, int under,
+                             int centre )
 {
-    std::array<int, 4> best{};
-    int                bestCost = 1 << 30;
-    for ( int bottom = 1; bottom <= 2; ++bottom )
-    {   // third or fifth, never the root
-        std::array<int, 4> v{};
-        v[0] = atOrAbove( h.pc( bar, bottom ), floor );
-        int t = bottom;
-        for ( int k = 1; k < 4; ++k )
-        {
-            t = ( t + 1 ) % 3;
-            v[static_cast<size_t>( k )] = atOrAbove( h.pc( bar, t ), v[static_cast<size_t>( k - 1 )] + 1 );
-        }
-        int cost = 0;
-        for ( int k = 0; k < 4; ++k ) cost += std::abs( v[static_cast<size_t>( k )] - prev[static_cast<size_t>( k )] );
-        if ( first ) cost = std::abs( v[0] - ( floor + 3 ) );
-        if ( cost < bestCost )
-        {
-            bestCost = cost;
-            best = v;
-        }
-    }
+    // Every open position of the chord around the centre; there are about a hundred.
+    std::vector<int> tones;
+    for ( int p = centre - 12; p <= centre + 20; ++p )
+        for ( int i = 0; i < 3; ++i )
+            if ( ( p % 12 + 12 ) % 12 == h.pc( bar, i ) )
+            {
+                tones.push_back( p );
+                break;
+            }
+    const int          third = h.pc( bar, 1 ), n = static_cast<int>( tones.size() );
+    std::array<int, 4> best{ tones[0], tones[1], tones[2], tones[3] };
+    double             bestCost = 1e30;
+    // What two tones cost that stand close where close tones beat: a third with its lower tone under F3, a second under G#3
+    // (under a bass that stays); a little a fourth or a fifth under C3, which the bass has already.
+    auto rough = []( int lower, int upper )
+    {
+        const int d = upper - lower;
+        if ( ( d == 3 || d == 4 ) && lower < 53 ) return 40.0;
+        if ( ( d == 1 || d == 2 ) && lower < 56 ) return 20.0;
+        return ( d == 5 || d == 7 ) && lower < 48 ? 1.0 : 0.0;
+    };
+    for ( int a = 0; a < n; ++a )
+        for ( int b = a + 1; b < n; ++b )
+            for ( int c = b + 1; c < n; ++c )
+                for ( int d = c + 1; d < n; ++d )
+                {
+                    const std::array<int, 4> v{ tones[static_cast<size_t>( a )], tones[static_cast<size_t>( b )],
+                                                tones[static_cast<size_t>( c )], tones[static_cast<size_t>( d )] };
+                    const int                width = v[3] - v[0];
+                    if ( v[0] % 12 == third || v[0] >= centre || width < 15 || width > 24 ) continue;
+                    int    has = 0, thirds = 0, inTenor = 0, sum = 0;
+                    double cost = 0.0;
+                    for ( size_t k = 0; k < 4; ++k )
+                    {
+                        for ( int i = 0; i < 3; ++i )
+                            if ( v[k] % 12 == h.pc( bar, i ) ) has |= 1 << i;
+                        thirds += v[k] % 12 == third;
+                        inTenor += v[k] >= 48 && v[k] < 60;
+                        sum += v[k];
+                        if ( !first ) cost += std::abs( v[k] - prev[k] );
+                        if ( under > 0 )
+                            cost += v[k] == under ? 4.0 : rough( std::min( under, v[k] ), std::max( under, v[k] ) );
+                        for ( size_t q = 0; q < k; ++q ) cost += rough( v[q], v[k] );
+                    }
+                    if ( has != 7 ) continue;
+                    // (C3 to B3 is where the bass's octaves, the arp's and the lead's lowest tones are as well: one voice there.)
+                    cost += 2.0 * std::fabs( 0.25 * sum - centre ) + 4.0 * std::max( 0, inTenor - 1 ) +
+                            3.0 * std::max( 0, thirds - 1 );
+                    if ( cost < bestCost )
+                    {
+                        bestCost = cost;
+                        best = v;
+                    }
+                }
     return best;
 }
 

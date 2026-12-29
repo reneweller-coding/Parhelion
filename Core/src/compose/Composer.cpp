@@ -889,8 +889,10 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     }
 
     // ------------------------------------------------------------------------------------------ chords and melody
+    // The pad's voices by bar (0: it rests).
+    std::vector<std::array<int, 4>> padAt( static_cast<size_t>( plan.m_bars ) );
     {
-        std::array<int, 4> prev{ 48, 52, 55, 60 };
+        std::array<int, 4> prev{};
         bool               first = true;
         int                bar = 0;
         while ( bar < plan.m_bars )
@@ -907,9 +909,20 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
                     harm.pc( bar + len, 0 ) == harm.pc( bar, 0 ) && harm.pc( bar + len, 1 ) == harm.pc( bar, 1 ) &&
                     ( bar + len ) % 8 != 0 )
                 ++len;
-            const std::array<int, 4> v = voicePad( harm, bar, prev, first );
+            // What sounds under it: the bass, or in a break its own low root (below).
+            const int          sec = plan.sectionAt( bar );
+            const SectionKindE kind =
+                sec >= 0 ? plan.m_sections[static_cast<size_t>( sec )].m_kind : SectionKindE::GROOVE;
+            const bool               lowRoot = ( kind == SectionKindE::BREAKDOWN || kind == SectionKindE::BREAK ) &&
+                                               plan.at( bar, LayerE::SUB ) == LayerStateE::OFF;
+            const int                under = lowRoot ? atOrAbove( harm.pc( bar, 0 ), 33 )
+                                             : plan.at( bar, LayerE::BASS ) != LayerStateE::OFF
+                                                 ? atOrAbove( harm.bassPc( bar ), 28 ) + 12
+                                                 : 0;
+            const std::array<int, 4> v = voicePad( harm, bar, prev, first, under );
             first = false;
             prev = v;
+            for ( int k = 0; k < len; ++k ) padAt[static_cast<size_t>( bar + k )] = v;
             for ( int k = 0; k < 4; ++k )
                 note( 4.0 * bar, 4.0 * len - 0.05, PartE::PAD, v[static_cast<size_t>( k )], 0.75f );
             // In a breakdown without the sub the pad takes the low end the kick and the bass leave: its root under the
@@ -917,12 +930,9 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
             // with the chords, and the kick came back 31 to 44 dB over it in Progressive, the references 4 to 20).
             // (Tools/eval_report.py, 29.09.2026: under 150 Hz the breakdowns were empty, the drop's low band rose 36 to
             // 51 dB, the references' 3 to 40.)
-            const int          sec = plan.sectionAt( bar );
-            const SectionKindE kind =
-                sec >= 0 ? plan.m_sections[static_cast<size_t>( sec )].m_kind : SectionKindE::GROOVE;
-            if ( ( kind == SectionKindE::BREAKDOWN || kind == SectionKindE::BREAK ) &&
-                 plan.at( bar, LayerE::SUB ) == LayerStateE::OFF )
-                note( 4.0 * bar, 4.0 * len - 0.05, PartE::PAD, atOrAbove( harm.pc( bar, 0 ), 33 ), 0.6f );
+            // (Where the open chord stands on that very note already, once is enough.)
+            if ( lowRoot && std::find( v.begin(), v.end(), under ) == v.end() )
+                note( 4.0 * bar, 4.0 * len - 0.05, PartE::PAD, under, 0.6f );
             bar += len;
         }
     }
@@ -939,8 +949,9 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
     if ( prof.m_barsPerChord < 16 )
         writeCue( mc, mixSeed( stream( "lead" ), 0x435545ull ) );   // "CUE" (Acid's 303 has none)
     // The piano's left hand (Phase 8, Dream House: the motif alone left 150 .. 400 Hz under the references' corridor on
-    // every track): where the piano plays its motif (the lead's cell on), the chord's root and fifth held in the tenor,
-    // C3 .. B3, struck again with every chord and every four bars, softer than the melody. Written after the counter,
+    // every track): where the piano plays its motif (the lead's cell on), two tones of the chord held in the tenor, struck
+    // again with every chord and every four bars, softer than the melody. The pad's own two middle voices since 29.12.2026:
+    // root and fifth of its own from C3 on stood between the pad's, two notes more where three were. Written after the counter,
     // which answers the melody's held notes, and marked as the accompaniment (NoteEvent::voice) for what reads the
     // melody later (the violins at the breakdown's peak).
     if ( mc.m_piano )
@@ -958,10 +969,10 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
                     ( bar + len ) % 4 != 0 && harm.pc( bar + len, 0 ) == harm.pc( bar, 0 ) &&
                     harm.pc( bar + len, 2 ) == harm.pc( bar, 2 ) )
                 ++len;
-            const int rootNote = atOrAbove( harm.pc( bar, 0 ), 48 );
-            const int fifthNote = rootNote + ( harm.pc( bar, 2 ) - harm.pc( bar, 0 ) + 12 ) % 12;
+            std::array<int, 4> hand = padAt[static_cast<size_t>( bar )];
+            if ( hand[0] == 0 ) hand = voicePad( harm, bar, hand, true );
             for ( const auto &[pitch, vel] :
-                  { std::pair<int, float>{ rootNote, 0.5f }, std::pair<int, float>{ fifthNote, 0.45f } } )
+                  { std::pair<int, float>{ hand[1], 0.5f }, std::pair<int, float>{ hand[2], 0.45f } } )
             {
                 const size_t before = sc.m_notes.size();
                 mc.note( 4.0 * bar, 4.0 * len - 0.1, PartE::PIANO, pitch, vel );
@@ -994,7 +1005,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         // Held chords from bar a to bar b (a note each chord, at most four bars), voiced as the pad's, an octave over it.
         auto chords = [&]( PartE part, int a, int b, float vel, int shift, bool bassNote )
         {
-            std::array<int, 4> prev{ 57, 60, 64, 69 };
+            std::array<int, 4> prev{};
             bool               first = true;
             int                bar = a;
             while ( bar < b )
@@ -1003,7 +1014,7 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
                 while ( bar + len < b && len < 4 && harm.pc( bar + len, 0 ) == harm.pc( bar, 0 ) &&
                         harm.pc( bar + len, 1 ) == harm.pc( bar, 1 ) )
                     ++len;
-                const std::array<int, 4> v = voicePad( harm, bar, prev, first, OrchestraFloor );
+                const std::array<int, 4> v = voicePad( harm, bar, prev, first, 0, OrchestraCentre );
                 first = false;
                 prev = v;
                 for ( int k = 0; k < 4; ++k )
@@ -1415,10 +1426,17 @@ Score composeTrack( const ParamStore &p, uint64_t seed, const TrackRequest &req,
         int bar = 0;
         while ( bar < plan.m_bars )
         {
+            // (Where the 303 rests nothing moves; its phrase starts where it comes in again, 29.12.2026.)
+            if ( plan.at( bar, LayerE::ACID ) == LayerStateE::OFF )
+            {
+                ++bar;
+                continue;
+            }
             int len = phrase;
             for ( int s : starts )
                 if ( s > bar && s < bar + len ) len = s - bar;   // up to the next section
-            if ( plan.at( bar, LayerE::ACID ) != LayerStateE::OFF )
+            for ( int k = 1; k < len; ++k )
+                if ( plan.at( bar + k, LayerE::ACID ) == LayerStateE::OFF ) len = k;
             {
                 const float  e = plan.energyAt( std::min( bar + len - 1, plan.m_bars - 1 ) ) / 10.0f;
                 const double beats = 4.0 * len;
