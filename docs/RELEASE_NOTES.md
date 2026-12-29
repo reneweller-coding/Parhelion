@@ -1,5 +1,15 @@
 # Parhelion release notes
 
+## Unreleased
+
+**Chords that are clear in the low register** (29.12.2026). The pads had come down an octave with their notes as close
+together as before, and close thirds down there only beat. The chords keep their place and are set wide now, the third a
+tenth above the root, and the strings and the choir lie above them. Fewer voices crowd the octave of the bass.
+
+**Melodies with a beginning and an end** (29.12.2026). Lead and piano play passages of different lengths with rests to
+breathe, upbeats and long last notes. The voices take turns: the counter line answers in the lead's rests, and the pluck
+sings in the breakdown where a style has no lead.
+
 ## 1.5.0 (29.12.2026): drums that groove, a sub that rolls
 
 **More groove** (28.12.2026). Measured against trance loops, fifty drum kits and the drums of 260 transcribed pieces. The
