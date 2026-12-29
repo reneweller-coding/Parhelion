@@ -1,6 +1,6 @@
 # Parhelion release notes
 
-## Unreleased
+## 1.5.0 (29.12.2026): drums that groove, a sub that rolls
 
 **More groove** (28.12.2026). Measured against trance loops, fifty drum kits and the drums of 260 transcribed pieces. The
 strokes of the closed hat used to lie 2 dB apart, those of the conga 1; now they lie about 10 apart, with accents of their

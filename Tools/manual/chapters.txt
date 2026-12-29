@@ -264,6 +264,9 @@ ghost, the snare, the rim, the shaker, toms, congas, noise, the crash, the tambo
 909's six square waves --, modal, tone, FM), a filter and a shape. They run side by side in the lanes of the processor's vector registers.
 The snare plays the roll into the drop, from quarters to thirty-seconds; the crash marks the drops.
 
+Every track draws accents of its own for the closed hat, the shaker and the conga: a full stroke lies about ten decibels
+over a soft one. The conga plays a figure of one, two or four bars. The beat stays straight, as in the records.
+
 The mix module holds the buses: the hats and the percussion with their level and low pass, the drum bus's saturation,
 the group low cut the builds draw up, and the synth bus's level -- the fader the energy curve moves.
 
