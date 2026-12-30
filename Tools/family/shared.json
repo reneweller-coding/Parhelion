@@ -71,6 +71,8 @@
  "Core/include/@/synth/WaveTableFile.h": "0aac5b41edc261ec070cd3ef61d7b7deed6cefe349688f54c19a340d0da27e6e",
  "Core/src/synth/WaveTableFile.cpp": "953dbdf5ba6b503f42029c03d8d066e456f8f78a5ec61393930d993f7c891ce4",
  "Core/include/@/synth/MonoWaves.h": "f278fdcd7d14e95cbadeeaac7fc8951db7285f9e6cfa7a0ee83885450d8235f2",
+ "Plugin/AudioStart.h": "7555f00b50e6eb06adf3852e36ea1e04507731a9634202aebe40518b54c6a890",
+ "Plugin/AudioStart.cpp": "aec11c4f41d84a94923b5a4cac5495768d2e04296fc5d24b28d99429b6083ea5",
  "Plugin/Frame.h": "a584dc6f482c0e2bc372aee5c2e62f8965e9a87f8a1e4a20837ae4531c372a9c",
  "Plugin/Frame.cpp": "f654ab975c1890d19d84d5535a1c9f8d2245cba44ca2f349483f3f645e0ee816",
  "Plugin/Jam.h": "cf12b4e89fdb66cf650ffc584f2e6b9163bf6e60a4a8a0b70e4f27e490e29dbb",
@@ -87,5 +89,5 @@
  "Tools/renderapp/RenderKit.cpp": "17c7781d650390f1eb8bb9846241c30e63f9698d314dbc91197f163fed1ef72b",
  "Tools/renderapp/RenderWindow.h": "b05ff16de6558574be2e74adf2aefe9b61c90a08b2d9c253724156769f9ed510",
  "Tools/renderapp/RenderWindow.cpp": "effdde47172db4f1331ec485583ee7c4f1868d5e147791a3785c328bcfb55d91",
- "Tools/family/sync_shared.py": "57cd61efb53c3ce0c796c1f2a2c06f08279b5da2590ec903b744da339d9e8bf6"
+ "Tools/family/sync_shared.py": "df06f1c166910dedc2291fc1daec19da4a103ce644206f5d92f05a68991787ad"
 }

@@ -7,6 +7,7 @@
 #include "PluginProcessor.h"
 #include "parh/synth/WaveTableFile.h"
 #include <mutex>
+#include "AudioStart.h"
 #include "PluginEditor.h"
 #include "parh/Export.h"
 #include "parh/FactorySets.h"
@@ -192,6 +193,7 @@ ParhelionProcessor::ParhelionProcessor() : juce::AudioProcessor( busLayout() ), 
     // PARH_MUTE=1 (and the screenshot mode): silent from the first sample, never unmuted from inside. The house rule for
     // every automated run -- tests, screenshots, the manual -- is that nothing makes a sound.
     m_forceMute = std::getenv( "PARH_MUTE" ) != nullptr || std::getenv( "PARH_SHOT" ) != nullptr;
+    frame::audioStart( m_forceMute );   // 48 kHz and ASIO, as long as nobody has chosen (30.12.2026)
     m_mute = m_forceMute;
     // The performer's controllers as a keyboard has them: the mod wheel the master filter, the expression pedal the throw.
     for ( auto &c : m_ccMap ) c = -1;

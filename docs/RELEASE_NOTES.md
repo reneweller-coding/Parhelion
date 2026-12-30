@@ -1,6 +1,6 @@
 # Parhelion release notes
 
-## Unreleased
+## 1.6.0 (30.12.2026): chords that are clear and low, melodies with a beginning and an end
 
 **Chords that are clear in the low register** (29.12.2026). The pads had come down an octave with their notes as close
 together as before, and close thirds down there only beat. The chords keep their place and are set wide now, the third a
@@ -12,6 +12,10 @@ five to ten semitones lower now, the counter line of Dream House more than an oc
 **Melodies with a beginning and an end** (29.12.2026). Lead and piano play passages of different lengths with rests to
 breathe, upbeats and long last notes. The voices take turns: the counter line answers in the lead's rests, and the pluck
 sings in the breakdown where a style has no lead.
+
+**48 kHz and ASIO from the first start** (30.12.2026). The standalone opens at 48 kHz, and on Windows through ASIO:
+Voicemeeter's output if Voicemeeter runs, else the ASIO driver of the device Windows plays through, else Windows' own output
+as before. What you choose in the audio settings stays.
 
 ## 1.5.0 (29.12.2026): drums that groove, a sub that rolls
 
