@@ -1,5 +1,10 @@
 # Parhelion release notes
 
+## Unreleased
+
+**The acid riff keeps off the chord's third** (30.12.2026). In about one Acid piece in forty the riff's main tone stood a
+semitone beside a tone of the held chord for sixteen bars. It now moves onto the chord; tones that only pass stay.
+
 ## 1.6.0 (30.12.2026): chords that are clear and low, melodies with a beginning and an end
 
 **Chords that are clear in the low register** (29.12.2026). The pads had come down an octave with their notes as close

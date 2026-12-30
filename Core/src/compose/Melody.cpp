@@ -1753,6 +1753,13 @@ void writeAcid( const MelodyContext &c, uint64_t seed )
             };
             int pitch = root + stepPitch( st.m_idx, 0, sc );
             if ( !inKey( pitch ) ) pitch += inKey( pitch - 1 ) ? -1 : 1;
+            // The riff's main tone does not grind against the held chord (30.12.2026: over a major chord a riff on the
+            // fourth did for sixteen bars); a tone that only passes may.
+            const auto same = [&]( const Step &o ) { return o.m_on && o.m_idx == st.m_idx; };
+            const auto sounds = []( const Step &o ) { return o.m_on; };
+            if ( 3 * std::count_if( now.begin(), now.end(), same ) >= std::count_if( now.begin(), now.end(), sounds ) &&
+                 rubsAt( h, clampBar( h, bar ), pitch ) )
+                pitch += chordHas( h, clampBar( h, bar ), pitch - 1 ) ? -1 : 1;
             if ( lift && bar % 8 == 7 && s >= 12 && st.m_idx <= 7 ) pitch += 12;
             c.note( 4.0 * bar + 0.25 * s, st.m_slide ? 0.3 : 0.18, PartE::ACID, pitch, st.m_accent ? 1.0f : 0.75f, 0,
                     st.m_accent, st.m_slide );
