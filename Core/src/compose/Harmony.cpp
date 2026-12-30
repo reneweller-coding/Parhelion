@@ -348,7 +348,7 @@ std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4>
 {
     // Every open position of the chord around the centre; there are about a hundred.
     std::vector<int> tones;
-    for ( int p = centre - 12; p <= centre + 20; ++p )
+    for ( int p = std::max( centre - 12, PadLowest ); p <= centre + 20; ++p )
         for ( int i = 0; i < 3; ++i )
             if ( ( p % 12 + 12 ) % 12 == h.pc( bar, i ) )
             {
@@ -392,7 +392,7 @@ std::array<int, 4> voicePad( const Harmony &h, int bar, const std::array<int, 4>
                     }
                     if ( has != 7 ) continue;
                     // (C3 to B3 is where the bass's octaves, the arp's and the lead's lowest tones are as well: one voice there.)
-                    cost += 2.0 * std::fabs( 0.25 * sum - centre ) + 4.0 * std::max( 0, inTenor - 1 ) +
+                    cost += 5.0 * std::fabs( 0.25 * sum - centre ) + 4.0 * std::max( 0, inTenor - 1 ) +
                             3.0 * std::max( 0, thirds - 1 );
                     if ( cost < bestCost )
                     {

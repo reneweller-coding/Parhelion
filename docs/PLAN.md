@@ -1161,6 +1161,27 @@ ebenso um D4 (`OrchestraCentre`); die linke Hand des Klaviers spielt die beiden 
 | Deep | 43 → 0 % | 73 → 1 % | 2,6 → 1,3 | 12 → 19,8 |
 | Vorlagen | 15 % | 5 % | 1,0 | 20,2 |
 
+**Wieder tiefer (30.12.2026).** Die weiten Griffe hatten die Pads um zwei bis drei Halbtöne gehoben (Mittel F3 bis F#3, die
+oberste Stimme E4), die Bögen den Pluck in Progressive und Deep um zwei bis drei und die Gegenstimme in Uplifting um drei. Und
+zwei Stimmen waren am 27.12. oben geblieben: der Pluck (Grundton ab C4) und in Dream House die Antwort auf das Klavier (ab G5).
+Jetzt `PadCentre` C#3 mit `PadLowest` E2 und mehr Gewicht auf der Lage, `PluckLowest` E3 wie der Arp, die Gegenstimme überall
+ab G4, ihre eigene Phrase von D4 bis F#5. Geschriebene Mittel (Median über 8 Stücke, dahinter das höchste):
+
+| Stimme | Stil | 1.5.0 | 29.12. | jetzt |
+|---|---|---|---|---|
+| Pad | Uplifting | D#3 (G3) | F#3 (G#3) | E3 (F3) |
+| Pad | Progressive | E3 (F#3) | F3 (G3) | D#3 (F#3) |
+| Pad | Dream House | D#3 (G3) | F#3 (G#3) | E3 (F3) |
+| Pad | Acid | D3 (E3) | F3 (G3) | E3 (G3) |
+| Pad | Deep | D#3 (F#3) | F#3 (G#3) | D#3 (F3) |
+| Pluck | Uplifting | C#5 (F5) | D5 (F5) | G4 (A#4) |
+| Pluck | Progressive | G4 (D5) | A#4 (D5) | C4 (F4) |
+| Gegenstimme | Uplifting | B4 (D5) | D5 (E5) | C5 (C5) |
+| Gegenstimme | Dream House | C#6 (D6) | C#6 (D6) | B4 (C5) |
+
+Reibungen, tiefe Terzen und der Bass im Akkord bleiben, wie sie waren (harmonycheck, alle fünf Stile); in C3 bis B3 klingen
+1,9 bis 2,0 Töne zugleich (1,4 bis 1,6; Grenze 2,4).
+
 **Lead, Arp und Gegenstimme (27.12.2026).** Auf Wunsch des Nutzers eine Oktave tiefer (`LeadLowest`, `ArpLowest` in
 `compose/Melody.h`): der Lead im Mittel C#4 statt C#5 bis D#5, der Arp E4 statt E5; die Gegenstimme folgt dem Lead eine
 Oktave darüber, das Klavier bleibt. In 1491 Trance-Transkriptionen liegen 666 Lead-Spuren bei D#4 (F3 bis A4), schnelle

@@ -1093,7 +1093,7 @@ void writePluckTune( const MelodyContext &c, const std::vector<int> &rhythm, uin
     const Plan     &plan = *c.m_plan;
     const Harmony  &h = *c.m_harmony;
     const StepFrame f = frameOf( h );
-    const int       base = atOrAbove( f.m_tonicPc, 60 ), n = static_cast<int>( rhythm.size() );
+    const int       base = atOrAbove( f.m_tonicPc, PluckLowest ), n = static_cast<int>( rhythm.size() );
     Rng             r;
     r.seed( mixSeed( seed, 0x54554E45ull ) );   // "TUNE"
     const LineFrame line{ &h, &f, base, 2 };
@@ -1251,8 +1251,9 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
     for ( const NoteEvent &n : c.m_score->m_notes )
         if ( ( n.m_part == PartE::LEAD || n.m_part == PartE::PIANO ) && n.m_voice == 0 ) tune.push_back( n );
     std::sort( tune.begin(), tune.end(), []( const NoteEvent &a, const NoteEvent &b ) { return a.m_beat < b.m_beat; } );
-    // Where its held answers start: G4 over the lead, G5 over the piano's tune (an octave over the line either way).
-    const int answerLow = c.m_piano ? 79 : LeadLowest + 15;
+    // Where its held answers start: G4, an octave over the line. (G5 over the piano until 30.12.2026: the piano had come down an
+    // octave with the leads and its answer had not, it lay at C#6.)
+    const int answerLow = LeadLowest + 15;
     // The chord tone at or under @p pitch at @p bar.
     auto toneUnder = [&]( int bar, int pitch )
     {
@@ -1281,7 +1282,7 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
         if ( plan.at( bar, LayerE::LEAD ) == LayerStateE::OFF )
         {
             if ( bar % 4 != 0 ) continue;
-            int at = answerLow + 4;
+            int at = answerLow - 1;   // (from D4 to F#5, five semitones lower since 30.12.2026: it had climbed over the answers)
             for ( const Stroke &k : phrase )
             {
                 const int nb = clampBar( h, bar + k.m_on / 16 );
@@ -1290,7 +1291,7 @@ void writeCounter( const MelodyContext &c, uint64_t seed )
                 int       to = at;
                 for ( int d = 0, best = 99; d <= 12; ++d )
                     for ( const int p : { want - d, want + d } )
-                        if ( best == 99 && p >= answerLow && p <= answerLow + 16 && chordHas( h, nb, p ) )
+                        if ( best == 99 && p >= answerLow - 5 && p <= answerLow + 11 && chordHas( h, nb, p ) )
                         {
                             best = d;
                             to = p;
@@ -1438,7 +1439,7 @@ void writePluck( const MelodyContext &c, uint64_t seed )
     for ( int bar = 0; bar < plan.m_bars; ++bar )
     {
         if ( plan.at( bar, LayerE::PLUCK ) == LayerStateE::OFF ) continue;
-        const int root = atOrAbove( h.pc( bar, 0 ), 60 );
+        const int root = atOrAbove( h.pc( bar, 0 ), PluckLowest );
         const int fifth = atOrAbove( h.pc( bar, 2 ), root );
         const int third = atOrAbove( h.pc( bar, 1 ), root + 12 );
         const int close = atOrAbove( h.pc( bar, 1 ), root );

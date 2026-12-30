@@ -39,6 +39,7 @@ namespace parh
  * @{ */
 constexpr int LeadLowest = 52;   ///< the lead's tonic lies here or above (E3); the line reaches a third under it
 constexpr int ArpLowest = 52;    ///< the arp's root lies here or above
+constexpr int PluckLowest = 52;  ///< the pluck's as well, and its tune's tonic (30.12.2026; C4 before, its mean A#4 to D5)
 /** @} */
 
 /** @brief What the melodic writers share: the plan, the harmony, the score to write into, a velocity scatter. */

@@ -6,6 +6,9 @@
 together as before, and close thirds down there only beat. The chords keep their place and are set wide now, the third a
 tenth above the root, and the strings and the choir lie above them. Fewer voices crowd the octave of the bass.
 
+**Pluck and counter line lower** (30.12.2026). Both had stayed high when lead and arpeggio came down an octave: the pluck lies
+five to ten semitones lower now, the counter line of Dream House more than an octave.
+
 **Melodies with a beginning and an end** (29.12.2026). Lead and piano play passages of different lengths with rests to
 breathe, upbeats and long last notes. The voices take turns: the counter line answers in the lead's rests, and the pluck
 sings in the breakdown where a style has no lead.
